@@ -5,6 +5,7 @@ import { HERO, look, portrait, wearing, Liz } from './lizard.js'
 import { layout, CW, CH, M } from './land.js'
 import { makeGround } from './art.js'
 import { setDay } from './light.js'
+import * as Full from './full.js'
 export const V1 = 'mauerkoenig', N = 3, key = n => 'mk2-' + n
 const LAST = 'mk2-last'
 const read = k => { try { const s = JSON.parse(localStorage.getItem(k)); return s?.v === 1 && s.stats && Array.isArray(s.liz) ? s : null } catch { return null } }
@@ -19,7 +20,7 @@ export const current = () => slot
 export function title(start) {
   const box = document.createElement('div'); box.id = 'title'; document.body.append(box); let sure = 0, pickCopy = false, note = ''
   const cv = document.createElement('canvas'), wrap = document.createElement('div'); box.append(cv, wrap); wrap.className = 'tw'; let stop = scene(cv)
-  const go = n => { slot = n; const s = load(n); try { localStorage.setItem(LAST, n); if (s) localStorage.setItem(key(n) + '-sicherung', JSON.stringify(s)) } catch {} stop(); box.remove(); start(n, s) }
+  const go = n => { Full.enter(); slot = n; const s = load(n); try { localStorage.setItem(LAST, n); if (s) localStorage.setItem(key(n) + '-sicherung', JSON.stringify(s)) } catch {} stop(); box.remove(); start(n, s) }
   const face = s => portrait(HERO, 'hero', wearing(s.worn || {}), 74)
   const card = n => {
     const s = load(n), b = !s && bin(n)
