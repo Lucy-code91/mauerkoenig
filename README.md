@@ -1,0 +1,22 @@
+# 🦎 Mauerkönig
+
+Ein Rollenspiel mit Eidechsen fürs Handy: jagen, Sonne tanken, Gegner besiegen, ein Volk aufbauen und mit Begleitern durch den Garten ziehen.
+
+**Spielen:** https://lucy-code91.github.io/mauerkoenig/
+
+- Läuft im Browser, ohne Anmeldung und ohne Installation
+- Spielstände liegen nur im Browser. Umziehen: Album → Optionen → Code kopieren
+- Gebaut mit Vite und Canvas 2D, ohne Spiel-Framework
+
+## Entwickeln
+
+```sh
+npm ci
+npm run dev     # http://127.0.0.1:5177/mauerkoenig/
+npm run build   # Ergebnis in dist/
+npm run sim     # Spieltempo simulieren
+```
+
+Jeder Push auf `main` veröffentlicht das Spiel automatisch.
+
+Schriften: Grandstander und Atkinson Hyperlegible, siehe `public/schriften-lizenzen.txt`.

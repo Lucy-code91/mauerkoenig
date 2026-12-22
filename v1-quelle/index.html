@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#14211d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Mauerkönig">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="icon" href="icon-192.png">
+  <title>Mauerkönig</title>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="hud">
+    <button id="me" data-tab="held" aria-label="Deine Eidechse"><img id="meImg" alt=""><b id="meLvl">1</b></button>
+    <div id="top">
+      <div id="res"></div>
+      <div id="xp"><i></i></div>
+    </div>
+  </div>
+  <button id="goal"></button>
+  <div id="boss" hidden><b></b><div><i></i></div></div>
+  <div id="heat"><div><i></i></div><span id="heatIcon"></span></div>
+  <div id="buffs"></div>
+  <div id="combo" hidden></div>
+  <div id="toasts"></div>
+  <div id="acts"></div>
+  <button id="ctx" hidden></button>
+  <div id="place"></div>
+  <button id="flee" hidden>Aufgeben</button>
+  <nav id="nav"></nav>
+  <section id="sheet" hidden><header><h2></h2><button id="close" aria-label="Schliessen"></button></header><div id="subtabs"></div><div id="body"></div></section>
+  <div id="modal" hidden><div id="card"></div></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
