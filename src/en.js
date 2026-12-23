@@ -944,4 +944,10 @@ export const EN = {
   'Bewohner, Kampfring, Steckbriefe und Höhlen kannst du direkt antippen.': 'You can tap residents, the Ring, the profiles board and caves directly.',
   'Deine laufende Aufgabe steht oben links. Der grüne Pfeil zeigt dir den Weg.': 'Your current quest is shown at the top left. The green arrow shows you the way.',
   'Beim Kampfring läufst du nicht mehr unter den Steinen durch.': 'At the Ring you no longer walk underneath the stones.',
+  'Lauf mit WASD oder der Maus: Fang 3 Tiere': 'Move with WASD or the mouse: catch 3 creatures',
+  'Laufen: WASD, Pfeiltasten oder mit der Maus ziehen. Schleichen: dazu Shift. Fähigkeiten: 1 bis 6. Begleiter: Q und E. Reden und betreten: Leertaste. Menü schliessen: Esc.': 'Move: WASD, arrow keys or drag with the mouse. Creep: hold Shift as well. Skills: 1 to 6. Companions: Q and E. Talk and enter: Space. Close menu: Esc.',
+  'Steuerung': 'Controls',
+  'Am schönsten auf dem Handy': 'Best on your phone',
+  'Scanne den Code mit der Handykamera, dann öffnet sich das Spiel dort.': 'Scan the code with your phone’s camera to open the game there.',
+  'Am PC spielst du jetzt auch mit Tasten, siehst mehr vom Garten und alles ist kompakter.': 'On a PC you can now play with keys, see more of the garden, and everything is more compact.',
 }

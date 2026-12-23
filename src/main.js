@@ -5,6 +5,7 @@ import '@fontsource/grandstander/latin-800.css'
 import '@fontsource/atkinson-hyperlegible/latin-400.css'
 import '@fontsource/atkinson-hyperlegible/latin-700.css'
 import './style.css'
+import './pc.js'
 import * as G from './state.js'
 import * as W from './world.js'
 import * as U from './ui.js'
@@ -44,7 +45,7 @@ addEventListener('pointermove', e => {
 const up = e => { if (e.pointerId !== id) return; id = null; const j = W.w.joy; W.w.joy = null; if (e.type === 'pointerup' && j && !j.show && performance.now() - start.t < 400 && !U.paused()) { const p = W.toWorld(e.clientX, e.clientY); W.tap(p.x, p.y) } }
 addEventListener('pointerup', up); addEventListener('pointercancel', up)
 const keys = {}
-function key(e) { if (!live || /INPUT|TEXTAREA/.test(e.target.tagName)) return; keys[e.key.toLowerCase()] = e.type === 'keydown'; const x = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0), y = (keys.arrowdown || keys.s ? 1 : 0) - (keys.arrowup || keys.w ? 1 : 0), d = Math.hypot(x, y); if (id === null) W.w.joy = d ? { x: x / d, y: y / d, m: keys.shift ? 0.4 : 1 } : null }
+function key(e) { if (!live || /INPUT|TEXTAREA/.test(e.target.tagName)) return; if (e.type === 'keydown' && U.hotkey(e)) return e.preventDefault(); keys[e.key.toLowerCase()] = e.type === 'keydown'; const x = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0), y = (keys.arrowdown || keys.s ? 1 : 0) - (keys.arrowup || keys.w ? 1 : 0), d = Math.hypot(x, y); if (id === null) W.w.joy = d ? { x: x / d, y: y / d, m: keys.shift ? 0.4 : 1 } : null }
 addEventListener('keydown', key); addEventListener('keyup', key)
 document.addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('gesturestart', e => e.preventDefault())
 

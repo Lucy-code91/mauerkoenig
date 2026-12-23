@@ -101,3 +101,12 @@ input, textarea { font: inherit; width: 100%; padding: 11px 13px; border-radius:
 #ctx.talk { background: var(--sun); animation: ruf .7s ease-in-out 2 } @keyframes ruf { 50% { transform: scale(1.09) } }
 #title .save { font-size: 14.5px; line-height: 1.35; text-align: left; margin: 2px 4px 6px }
 .neu { text-align: left; margin: 10px 0 12px; padding-left: 20px; line-height: 1.4 } .neu li { margin-bottom: 8px } .neu li::marker { color: var(--leaf) }
+
+.qr { display: block; width: 100%; border-radius: 12px }
+/* Am PC: gleiche Oberfläche, nur schmaler und mit Tastenhinweisen */
+.phone { position: fixed; right: 24px; bottom: 24px; width: 190px; background: rgba(20,33,29,.86); border-radius: 20px; padding: 14px } #title .phone p { text-align: left; font-size: 14px; line-height: 1.35; margin: 10px 0 0 } .phone b { display: block; font: 700 16px/1.2 var(--disp); margin-bottom: 4px } @media (max-width: 899px) { .phone { display: none } }
+.pc #top { max-width: 460px } .pc #nav { max-width: 640px; margin: 0 auto; border-radius: 18px 18px 0 0 } .pc #goals { max-width: 540px }
+.pc #acts { display: flex; direction: ltr; counter-reset: k } .pc #party { flex-direction: row } .pc #pad { bottom: 20px } .pc #heat { bottom: 20px } .pc #buffs { bottom: 24px }
+.pc #acts button, .pc #party button { position: relative } .pc #acts button::after, .pc #party button::after { counter-increment: k; content: counter(k); position: absolute; left: -5px; top: -7px; min-width: 21px; height: 21px; border-radius: 7px; background: var(--ink); color: #fff; font: 700 13px/21px var(--disp); text-align: center } .pc #party button::after { content: "Q" } .pc #party button:nth-child(2)::after { content: "E" }
+.pc #ctx::after { content: "Leertaste"; grid-column: 1 / -1; font-size: 13px; color: var(--dim) } .pc:lang(en) #ctx::after { content: "Space" } .pc #ctx.talk::after { color: var(--ink) }
+.pc button:hover { filter: brightness(1.06) }

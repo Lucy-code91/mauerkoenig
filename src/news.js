@@ -2,6 +2,9 @@
 import { tr } from './i18n.js'
 const KEY = 'mk2-neuigkeit'
 const NEWS = [
+  [2, [
+    tr('Am PC spielst du jetzt auch mit Tasten, siehst mehr vom Garten und alles ist kompakter.'),
+  ]],
   [1, [
     tr('Das Spiel gibt es jetzt auch auf Englisch. Umstellen kannst du es auf dem Startbildschirm oder unter Album, Optionen.'),
     tr('Bewohner, Kampfring, Steckbriefe und Höhlen kannst du direkt antippen.'),

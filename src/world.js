@@ -3,6 +3,7 @@ import { tr } from './i18n.js'
 import * as G from './state.js'
 import { area, rng, PREY, ENEMY, RARITY, GOALS } from './data.js'
 import * as Land from './land.js'
+import { wide } from './pc.js'
 import * as V from './village.js'
 import * as X from './explore.js'
 import { Liz, HERO, look, wearing } from './lizard.js'
@@ -33,10 +34,10 @@ const rectDist = (c, p) => Math.hypot(Math.max(c.ox - p.x, 0, p.x - c.ox - c.w),
 const inC = (c, p, m = 60) => { p.x = clamp(p.x, c.ox + m, c.ox + c.w - m); p.y = clamp(p.y, c.oy + m, c.oy + c.h - m); return p }
 
 function activate() {
-  const h = w.hero; let act = []
+  const h = w.hero, far = Math.max(420, (w.half || 0) + 60); let act = [] // auf breiten Bildschirmen sieht man weiter
   if (cur.cave1) act = [cur]
-  else { const [gx, gy] = Land.grid(cur.i); for (let dx = -1; dx < 2; dx++) for (let dy = -1; dy < 2; dy++) { const i = Land.indexOf(gx + dx, gy + dy); if (i < 0 || i > G.S.max + 1) continue; const c = chunk(i), d = rectDist(c, h); if (d < 620) ground(c); if (i <= G.S.max && d < 420) act.push(c) } }
-  for (const c of chunks.values()) { if (c.live && !act.includes(c)) { c.live = 0; for (const k of ['prey', 'spots', 'enemies', 'foes']) w[k] = w[k].filter(e => e.c !== c) } if (c.bmp && !act.includes(c) && (cur.cave1 || rectDist(c, h) > 900)) { c.bmp.close?.(); c.bmp = null } }
+  else { const [gx, gy] = Land.grid(cur.i); for (let dx = -1; dx < 2; dx++) for (let dy = -1; dy < 2; dy++) { const i = Land.indexOf(gx + dx, gy + dy); if (i < 0 || i > G.S.max + 1) continue; const c = chunk(i), d = rectDist(c, h); if (d < far + 200) ground(c); if (i <= G.S.max && d < far) act.push(c) } }
+  for (const c of chunks.values()) { if (c.live && !act.includes(c)) { c.live = 0; for (const k of ['prey', 'spots', 'enemies', 'foes']) w[k] = w[k].filter(e => e.c !== c) } if (c.bmp && !act.includes(c) && (cur.cave1 || rectDist(c, h) > far + 480)) { c.bmp.close?.(); c.bmp = null } }
   w.act = act; L = { nest: cur.nest }; for (const k of ['suns', 'bushes', 'mounds', 'water', 'pads', 'digs']) L[k] = act.flatMap(c => c[k]); w.L = L
   for (const c of act) if (!c.live) { c.live = 1; if (c.cave1) continue; for (let k = 0; k < 20; k++) spawnPrey(null, null, c); for (let k = 0; k < 6; k++) spawnSpot(c); Foes.populate(c) }
 }
@@ -400,11 +401,11 @@ export const toWorld = (sx, sy) => ({ x: (sx - w.view.ox) / w.view.z, y: (sy - w
 let dark
 export function draw(c, vw, vh, dpr, dt) {
   const h = w.hero, F = w.fight; w.zk = (w.zk || 0) + ((w.look > 0.5 ? 1 : 0) - (w.zk || 0)) * Math.min(1, dt * 3.5)
-  const z = F ? Math.min(vw / (ARENA.rx * 2 + 30), vh / 640) : cur.ring ? Math.min(vw / 560, vh / 800) : clamp(vw / 390, 0.95, 1.7) * 1.08 * (1 - w.zk * 0.52) * (1 - (w.zf || 0) * 0.1), S = G.S
+  const z = F ? Math.min(vw / (ARENA.rx * 2 + 30), vh / 640) : cur.ring ? Math.min(vw / 560, vh / 800) : (wide() ? clamp(Math.min(vw / 1100, vh / 620), 1.1, 2.4) : clamp(vw / 390, 0.95, 1.7) * 1.08) * (1 - w.zk * 0.52) * (1 - (w.zf || 0) * 0.1), S = G.S
   w.zf = (w.zf || 0) + ((Foes.engaged().length ? 1 : 0) - (w.zf || 0)) * Math.min(1, dt * 1.6)
   const tx = F ? ARENA.x : cur.ring ? cur.ox + 280 : h.x + (w.vx || 0) * 0.22, ty = F ? ARENA.y + 8 : cur.ring ? cur.oy + 372 : h.y + (w.vy || 0) * 0.22 + (w.near?.k === 'guard' ? -55 : 25), k = 1 - Math.pow(0.004, dt)
   w.cam.x += (tx - w.cam.x) * k; w.cam.y += (ty - w.cam.y) * k
-  const hw = vw / 2 / z, hh = vh / 2 / z, cx = w.cam.x, cy = w.cam.y
+  const hw = vw / 2 / z, hh = vh / 2 / z; w.half = Math.max(hw, hh); const cx = w.cam.x, cy = w.cam.y
   const sh = w.shake > 0 ? w.shake : 0, ox = vw / 2 - cx * z + (R() - 0.5) * sh, oy = vh / 2 - cy * z + (R() - 0.5) * sh; w.view = { z, ox, oy }
   c.setTransform(dpr * z, 0, 0, dpr * z, ox * dpr, oy * dpr)
   const x0 = cx - hw - 12, y0 = cy - hh - 12, x1 = cx + hw + 12, y1 = cy + hh + 12

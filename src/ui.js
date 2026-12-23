@@ -1,4 +1,5 @@
 // Anzeige, Menüs und alle Knöpfe
+import { pc } from './pc.js'
 import { whatsNew } from './news.js'
 import { tr, en, lang, setLang, dec, quote } from './i18n.js'
 import * as G from './state.js'
@@ -112,7 +113,7 @@ export function hud(dt) {
 function live(k) { const [t, i] = k.split(':'), o = t === 'egg' ? G.S.eggs[i] : G.S.trips[i]; return !o || o.left <= 0 ? (t === 'trip' && o ? null : null) : dur(o.left) }
 function goalBar() {
   const { S } = G, g = GOALS[S.goal], el = $('#goal'); let h, ok = false, tab = ''
-  if (g) { const v = Math.min(g.n, S.stats[g.stat]); ok = v >= g.n; tab = g.tab || ''; h = ok ? `${tr('Geschafft! Antippen für {0}', ['food', 'glitter', 'scales'].filter(k => g[k]).map(k => cost(k, g[k])).join(' '))}` : `<span>${g.t}</span>${g.n > 1 ? `<em>${v}/${g.n}</em>` : ''}` }
+  if (g) { const v = Math.min(g.n, S.stats[g.stat]); ok = v >= g.n; tab = g.tab || ''; h = ok ? `${tr('Geschafft! Antippen für {0}', ['food', 'glitter', 'scales'].filter(k => g[k]).map(k => cost(k, g[k])).join(' '))}` : `<span>${pc && S.goal === 0 ? tr('Lauf mit WASD oder der Maus: Fang 3 Tiere') : g.t}</span>${g.n > 1 ? `<em>${v}/${g.n}</em>` : ''}` }
   else { const qi = S.quests.findIndex(q => q.have >= q.n), B = area(S.max).boss; if (qi >= 0) { ok = true; h = `${tr('Auftrag erfüllt: {0}', G.questText(S.quests[qi]))}`; tab = 'q' + qi } else { tab = 'karte'; const p = Math.min(100, Math.floor(G.D.bite * G.D.bossMul / G.rec(S.max) * 100)); h = `<i>${icon('bite')}</i>` + (p >= 100 ? `<span>${tr('Du bist bereit für {0}! Folge dem roten Pfeil.', B.name)}</span><em>${p} %</em>` : `<span>${tr('Werde stärker für {0}', B.name)}</span><em>${p} %</em>`) } }
   if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h } el.dataset.goal = ok ? (g ? 'claim' : tab) : tab; el.classList.toggle('done', ok); fold(el, g ? 'g' + S.goal : ok ? h : `b${S.max}:${/100 %/.test(h)}`, !!g || ok)
 }
@@ -198,6 +199,7 @@ const V = {
       <h3>${tr('Sprache')}</h3><div class="pair"><button class="b${en ? ' alt' : ''}" data-act="lang" data-arg="de" lang="de">Deutsch</button><button class="b${en ? '' : ' alt'}" data-act="lang" data-arg="en" lang="en">English</button></div>
       <h3>${tr('Spielstände')}</h3><p class="mut">${tr('Du spielst auf Platz {0}. Auf dem Startbildschirm kannst du wechseln oder neu beginnen.', Slots.current())}</p><button class="b" data-act="home">${tr('Zum Startbildschirm')}</button>
       <h3>${tr('Name deiner Eidechse')}</h3><div class="pair"><input id="hname" maxlength="14" value="${esc(S.name)}"><button class="b" data-act="hname">${tr('Speichern')}</button></div>
+      ${pc ? `<h3>${tr('Steuerung')}</h3><p class="mut">${KEYS}</p>` : ''}
       <h3>${tr('Spielstand sichern')}</h3><p class="mut">${tr('Das Spiel speichert automatisch, aber nur in diesem Browser. Mit dem Code ziehst du auf ein anderes Natel um. Laden ersetzt nur Platz {0}.', Slots.current())}</p><textarea id="code" placeholder="${tr('Code hier einfügen')}"></textarea><div class="pair"><button class="b" data-act="export">${tr('Code kopieren')}</button><button class="b alt" data-act="import">${tr('Code laden')}</button></div>`
   },
 }
@@ -247,7 +249,8 @@ export function modal(html, btn = tr('Weiter'), cb) { queue.push({ html, btn, cb
 let mcb
 function nextModal() { const m = queue.shift(); ui.modal = !!m; ui.modalAt = performance.now(); $('#modal').hidden = !m; if (!m) return; mcb = m.cb; $('#card').innerHTML = m.html + `<button class="b wide" data-act="ok">${m.btn}</button>` }
 const loot = r => `<div class="loot">${['food', 'glitter', 'scales'].filter(k => r[k] >= 0.1).map(k => '+' + cost(k, r[k])).join(`<br>`)}</div>`
-export function introArea(i) { const A = area(i); if (G.S.seen['a' + i]) return; G.S.seen['a' + i] = 1; modal(`<img class="big" alt="" src="${heroPic(168)}"><h2>${A.name}</h2><p>${A.intro}</p><p class="mut">${A.tip}</p>`, tr('Los geht’s')) }
+const KEYS = tr('Laufen: WASD, Pfeiltasten oder mit der Maus ziehen. Schleichen: dazu Shift. Fähigkeiten: 1 bis 6. Begleiter: Q und E. Reden und betreten: Leertaste. Menü schliessen: Esc.')
+export function introArea(i) { const A = area(i); if (G.S.seen['a' + i]) return; G.S.seen['a' + i] = 1; modal(`<img class="big" alt="" src="${heroPic(168)}"><h2>${A.name}</h2><p>${A.intro}</p><p class="mut">${pc && i === 0 ? KEYS : A.tip}</p>`, tr('Los geht’s')) }
 export function born(list) { sfx('hatch'); W.syncPals(); if (ui.tab && !ui.modal) { const l = list[list.length - 1]; toast(list.length > 1 ? `${tr('{0} Eidechsen sind geschlüpft!', list.length)}` : `${tr('{0} ist geschlüpft: {1}', l.name, RARITY[l.r].name)}`, 'good'); if (!/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) render(); return }
   for (const l of list.slice(0, 3)) modal(`<img class="big" alt="" src="${lizPic(l, 168)}"><h2>${tr('{0} ist geschlüpft!', esc(l.name))}</h2><p><b style="color:${RARITY[l.r].color}">${RARITY[l.r].name}</b>, ${TRAITS[l.trait].name}<br>${tr('Beruf: {0}', JOBS[l.job].name)}</p>`, tr('Willkommen!')); if (ui.tab) render() }
 export function away(r) { const n = r.born.length; modal(`<img class="big" alt="" src="${heroPic(168)}"><h2>${tr('Schön, bist du zurück!')}</h2><p>${r.sec > r.work + 60 ? tr('Du warst {0} weg. Dein Volk hat {1} lang weitergearbeitet:', dur(r.sec), dur(r.work)) : tr('Du warst {0} weg. Dein Volk hat weitergearbeitet:', dur(r.sec))}</p>${loot(r)}${r.sec > r.work + 60 ? `<p class="mut">${tr('Mit einer grösseren Vorratskammer arbeiten sie länger.')}</p>` : ''}`, tr('Einsammeln')); if (n) born(r.born) }
@@ -330,9 +333,20 @@ const ACT = {
   ok: () => { if (performance.now() - ui.modalAt < 250) return STILL; const f = mcb; mcb = null; ui.modal = false; f?.(); if (!ui.modal) nextModal(); return STILL },
 }
 let ghost = null
+// Tasten am PC. Liefert true, wenn die Taste etwas ausgelöst hat
+export function hotkey(e) {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return false
+  const k = e.key.toLowerCase(), go = k === ' ' || k === 'enter'; if (go && document.activeElement?.matches('button:focus-visible')) return false
+  if (ui.modal) { if (go || k === 'escape') { $(go ? '#card .b' : '#card [data-act=ok]').click(); return true } return false }
+  if (ui.tab) { if (k === 'escape') { close(); sfx('tap'); return true } return false }
+  if (go) { context(); return true }
+  const b = /^[1-9]$/.test(k) ? $('#acts').children[k - 1] : k === 'q' || k === 'e' ? $('#party').children[k === 'q' ? 0 : 1] : null
+  b?.click(); return !!b
+}
 function click(ev) {
   if (ghost !== null && ev.detail !== 0) return
   unlock(); const t = ev.target.closest('button'); if (!t) return
+  if (pc && ev.detail) t.blur() // sonst würde die Leertaste den zuletzt geklickten Knopf nochmals drücken
   if (t.id === 'close') { close(); return sfx('tap') }
   if (t.id === 'flee') { if (W.w.ring) return Foes.leaveRing(0); const b = W.w.fight; if (b && b.st !== 'dead') W.endFight(); return }
   if (t.id === 'quest') { if (unfold(t)) return; sfx('tap'); return open('album', 'quests') }
