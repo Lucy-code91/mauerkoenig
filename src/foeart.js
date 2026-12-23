@@ -1,12 +1,13 @@
 // Zeichnungen der Gegner, von oben gesehen, Blick nach rechts
 import { star, shadeOf as sh, drawPlant } from './art.js'
+import { hex, ball, licht, hell, dunkel, glow, schatten } from './farbe.js'
 const TAU = Math.PI * 2, S = Math.sin
 const el = (c, x, y, a, b, f, r = 0) => { c.fillStyle = f; c.beginPath(); c.ellipse(x, y, a, b, r, 0, TAU); c.fill() }
 // Körper mit Licht von oben links
-const ball = (c, x, y, a, b, f, r = 0) => { el(c, x, y, a, b, sh(f, 0.62), r); el(c, x - a * 0.04, y - b * 0.06, a * 0.92, b * 0.9, f, r); c.save(); c.globalAlpha *= 0.3; el(c, x + a * 0.1, y - b * 0.38, a * 0.55, b * 0.24, '#fff', r); c.restore() }
 const line = (c, col, w, ...p) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); p.forEach((q, i) => i ? c.lineTo(...q) : c.moveTo(...q)); c.stroke() }
-const eyes = (c, x, d, r, f = '#ffe27a') => { for (const s of [-1, 1]) { el(c, x, s * d, r, r, f); el(c, x + r * 0.35, s * d, r * 0.5, r * 0.62, '#150e0b') } }
-const legs = (c, e, t, n, x0, dx, len, col, w = 3) => { for (let i = 0; i < n; i++) for (const s of [-1, 1]) { const k = S(t * 17 + i * 2.1 + (s > 0 ? 0 : 3.1)) * (e.moving ? 5 : 0.6), x = x0 - i * dx, a = (0.5 - i / (n - 1)) * 1.5; line(c, col, w, [x, 0], [x + a * 9 + k * 0.4, s * len * 0.62], [x + a * 16 + k, s * len]) } }
+const bein = (c, col, w, ...p) => { const h = hex(col); line(c, dunkel(h, 0.6), w + 1.6, ...p); line(c, h, w, ...p); line(c, hell(h, 0.35), w * 0.35, ...p) }
+const eyes = (c, x, d, r, f = '#ffe27a') => { for (const s of [-1, 1]) { el(c, x, s * d, r * 1.3, r * 1.3, '#120c0a'); el(c, x, s * d, r, r, f); el(c, x + r * 0.35, s * d, r * 0.5, r * 0.66, '#150e0b'); el(c, x + r * 0.45, s * d - r * 0.35, r * 0.26, r * 0.26, '#fff') } }
+const legs = (c, e, t, n, x0, dx, len, col, w = 3) => { for (let i = 0; i < n; i++) for (const s of [-1, 1]) { const k = S(t * 17 + i * 2.1 + (s > 0 ? 0 : 3.1)) * (e.moving ? 5 : 0.6), x = x0 - i * dx, a = (0.5 - i / (n - 1)) * 1.5; bein(c, col, w, [x, 0], [x + a * 9 + k * 0.4, s * len * 0.62], [x + a * 16 + k, s * len]) } }
 const D = {
   laufk(c, e, t) { legs(c, e, t, 3, 8, 9, 24, '#1b2b27', 2.6); ball(c, -6, 0, 19, 13, e.col); line(c, sh(e.col, 0.45), 1.6, [-24, 0], [8, 0]); for (const s of [-1, 1]) for (const y of [4, 8]) line(c, 'rgba(180,255,220,.35)', 1.2, [-19, s * y], [6, s * y * 0.9]); ball(c, 13, 0, 7, 8, sh(e.col, 0.75)); ball(c, 21, 0, 6, 6, '#23302c'); for (const s of [-1, 1]) { line(c, '#23302c', 3, [24, s * 3], [30, s * 6], [33, s * 1.5]); line(c, '#1b2b27', 1.4, [23, s * 4], [31, s * 14], [36, s * 17 + S(t * 6 + s) * 2]) } eyes(c, 22, 4.4, 1.7) },
   kreuz(c, e, t) { for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { const a = (1 - i * 0.68) * 0.95, k = S(t * 15 + i * 1.7 + s) * (e.moving ? 4 : 1), kx = 6 + Math.cos(a + 0.4) * 17, ky = s * (13 + i % 3 * 3); line(c, sh(e.col, 0.42), 3.6, [6, 0], [kx - 8 + (1.5 - i) * 6, ky], [6 + (1.5 - i) * 21 + k, s * (30 + (i % 3 ? 4 : 0))]); line(c, sh(e.col, 0.95), 1.6, [6, 0], [kx - 8 + (1.5 - i) * 6, ky]) } ball(c, -12, 0, 19, 17, e.col); c.fillStyle = '#fff3d2'; for (const [x, y, a, b] of [[-14, 0, 8, 2.2], [-14, 0, 2.2, 8]]) { c.beginPath(); c.ellipse(x, y, a, b, 0, 0, TAU); c.fill() } for (const [x, y] of [[-24, 5], [-24, -5], [-3, 6], [-3, -6]]) el(c, x, y, 1.8, 1.8, '#fff3d2'); ball(c, 8, 0, 9, 8.5, sh(e.col, 0.72)); for (const s of [-1, 1]) { el(c, 13, s * 2.6, 2.5, 2.5, '#fff'); el(c, 13.8, s * 2.6, 1.3, 1.5, '#c42a2a'); el(c, 10.5, s * 5.6, 1.4, 1.4, '#fff'); line(c, '#2a1710', 2.6, [16, s * 2], [20, s * 3]) } },
@@ -34,8 +35,8 @@ function skolo(c, e, t) {
   c.save(); c.translate(e.x, e.y); c.rotate(e.a); c.scale(w / 13, w / 13); ball(c, 2, 0, 11, 10, '#8f2f1c'); eyes(c, 6, 5, 2.4); for (const s of [-1, 1]) { line(c, '#f0b23c', 2, [9, s * 4], [19, s * 13], [27, s * 14 + S(t * 8) * 3]); line(c, '#2a0f0a', 3.4, [10, s * 5], [18, s * 5], [19, s * 1]) } c.restore()
 }
 export function drawFoe(c, e, t) {
-  const z = e.z || 0
-  if (e.elite) { const p = 1 + S(t * 4) * 0.06, r = (e.r + 22) * p, g = c.createRadialGradient(e.x, e.y, 4, e.x, e.y, r); g.addColorStop(0, e.champ ? 'rgba(255,80,60,.5)' : 'rgba(255,200,60,.45)'); g.addColorStop(1, 'rgba(255,190,60,0)'); c.fillStyle = g; c.beginPath(); c.arc(e.x, e.y, r, 0, TAU); c.fill() }
+  const z = e.z || 0; licht(e.trail || e.k0 === 'klappe' ? -2.3 : -2.3 - e.a)
+  if (e.elite) { glow(c, e.x, e.y, (e.r + 30) * (1 + S(t * 4) * 0.06), e.champ ? '#ff503c' : '#ffc83c', 0.62, 1) }
   c.save(); if (e.hurt > 0) c.translate(S(t * 90) * 3, 0)
   if (e.alpha < 1) c.globalAlpha = Math.max(0, e.alpha)
   if (e.k0 === 'klappe') { drawPlant(c, e, t) }
@@ -44,11 +45,12 @@ export function drawFoe(c, e, t) {
   else if (e.trail) snake(c, e, t)
   else {
     const f = e.k * (1 + z * 0.002), up = z + (e.fly ? 12 : 0)
-    el(c, e.x + 4 + up * 0.3, e.y + 7 + up * 0.35, e.r * 1.35, e.r * 0.8, 'rgba(0,0,0,.24)', e.a)
+    schatten(c, e.x + 4 + up * 0.3, e.y + 7 + up * 0.35, e.r * 1.35, e.r * 0.95, 0.55)
     c.translate(e.x, e.y - up); c.rotate(e.a + (e.st === 'dizzy' && e.k0 === 'laufk' ? S(t * 5) * 0.12 : 0)); const br = e.st === 'wind' ? 1 + S(t * 36) * 0.025 : 1; c.scale(f * br, f * (2 - br)); D[e.k0](c, e, t)
   }
   c.restore()
   if (e.hurt > 0) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = e.hurt * 2.6; el(c, e.x, e.y - z, e.r * 1.1, e.r * 0.9, '#a86040'); c.restore() }
 }
+export function drawKokon(c, e, t) { const p = 1 + S(t * 3 + e.x) * 0.03 + (e.hurt > 0 ? S(t * 60) * 0.05 : 0); c.save(); c.globalAlpha = Math.max(0, Math.min(1, e.alpha)); licht(-2.3); schatten(c, e.x + 4, e.y + 12, 34, 20, 0.6); glow(c, e.x, e.y, 46, '#ff9a4a', 0.35 + S(t * 3) * 0.1, 1); c.translate(e.x, e.y); c.scale(p, 2 - p); ball(c, 0, 0, 21, 27, e.col); c.strokeStyle = 'rgba(120,96,56,.6)'; c.lineWidth = 1.4; for (let i = -3; i < 4; i++) { c.beginPath(); c.moveTo(-20 + Math.abs(i) * 2, i * 7); c.quadraticCurveTo(0, i * 7 + 7, 20 - Math.abs(i) * 2, i * 7 - 3); c.stroke() } c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1; for (let i = 0; i < 7; i++) { const a = i * 0.9; c.beginPath(); c.moveTo(Math.cos(a) * 18, S(a) * 23); c.lineTo(Math.cos(a) * 38, S(a) * 36); c.stroke() } glow(c, 0, 2, 15, '#ffb35a', 0.6 + S(t * 5) * 0.2, 1); c.restore() }
 export function crown(c, x, y, s, f = '#ffc93c') { c.fillStyle = f; c.strokeStyle = '#7a4a10'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x - 9 * s, y + 5 * s); c.lineTo(x - 10 * s, y - 5 * s); c.lineTo(x - 4.5 * s, y); c.lineTo(x, y - 8 * s); c.lineTo(x + 4.5 * s, y); c.lineTo(x + 10 * s, y - 5 * s); c.lineTo(x + 9 * s, y + 5 * s); c.closePath(); c.fill(); c.stroke() }
 export { star }

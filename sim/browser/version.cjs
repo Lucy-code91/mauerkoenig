@@ -1,0 +1,11 @@
+// Hinweis «Neue Version da» am fertigen Build im Hub
+const run = require('./lib.cjs'), fs = require('fs'), H = 'http://127.0.0.1:5173/mauerkoenig/'
+run(async p => { const w = t => p.waitForTimeout(t); let neu = false, geladen = 0; await p.route(H, async r => { if (r.request().resourceType() === 'document') { geladen++; return r.continue() } const a = await r.fetch(); r.fulfill({ response: a, body: neu ? (await a.text()).replace(/index-[\w-]+\.js/, 'index-NEUNEU12.js') : await a.text() }) })
+  await p.clock.install(); await p.goto(H + 'icon-192.png'); await p.evaluate(s => localStorage.setItem('mk3-1', s), fs.readFileSync(__dirname + '/v2stand.json', 'utf8').trim()); await p.goto(H); await p.clock.runFor(2000); await p.locator('[data-t=go]').first().tap(); await p.clock.runFor(1500)
+  for (let i = 0; i < 8 && await p.locator('#modal').isVisible(); i++) { await p.clock.runFor(600); await p.locator('#card [data-act=ok]').first().tap({ timeout: 1500 }).catch(() => {}) }
+  const sicht = async t => { await p.clock.runFor(1000); await w(300); await p.clock.runFor(1000); console.log(t, 'Hinweis:', await p.locator('#frisch').isVisible(), 'Seite geladen:', geladen) }
+  await p.clock.fastForward(11 * 60e3); await sicht('gleiche Version,'); neu = true; await p.clock.fastForward(11 * 60e3); await w(500)
+  for (let i = 0; i < 8 && await p.locator('#modal').isVisible(); i++) { await p.clock.runFor(600); await p.locator('#card [data-act=ok]').first().tap({ timeout: 1500 }).catch(() => {}) }
+  await sicht('neue Version,'); await p.screenshot({ path: '/tmp/v3/m/neu.png' }); const vor = await p.evaluate(() => JSON.parse(localStorage.getItem('mk3-1')).stats.time); await p.locator('#frisch').tap(); await w(1500); await p.clock.runFor(1000); const nach = await p.evaluate(() => JSON.parse(localStorage.getItem('mk3-1')).stats.time); console.log('angetippt, geladen:', geladen, 'Startbild:', await p.locator('#title').isVisible(), 'gespeichert:', nach >= vor)
+  for (const t of ['im Startbild von selbst geladen:', 'keine Endlosschleife:', 'immer noch:']) { await p.clock.fastForward(11 * 60e3); await w(1500); await p.clock.runFor(500); console.log(t, geladen) }
+}, { viewport: { width: 360, height: 740 } })

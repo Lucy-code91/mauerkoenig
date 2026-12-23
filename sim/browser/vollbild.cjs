@@ -1,0 +1,10 @@
+const run = require('./lib.cjs')
+run(async p => { const w = t => p.waitForTimeout(t), fs = () => p.evaluate(() => !!document.fullscreenElement); await p.goto(run.U); await w(2500); await p.screenshot({ path: '/tmp/v3/m/f1.png' })
+  await p.evaluate(() => { const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = async () => { window.gefragt = 1 }; dispatchEvent(e) }); await w(300); await p.screenshot({ path: '/tmp/v3/m/f2.png' }); await p.locator('[data-t=app]').tap(); await w(300); console.log('Installieren fragt', await p.evaluate(() => window.gefragt))
+  await p.locator('[data-t=new]').first().tap(); await w(2500); console.log('Start', await fs()); await p.evaluate(() => { U.ui.modal = false; document.querySelector('#modal').hidden = true })
+  const hide = h => p.evaluate(h => { Object.defineProperty(document, 'hidden', { value: h, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) }, h), ex = () => p.evaluate(() => document.exitFullscreen()), tap = async () => { await p.touchscreen.tap(120, 500); await w(700) }
+  await ex(); await w(200); await hide(true); await w(2000); await hide(false); await tap(); console.log('Ende kurz VOR dem Sperren →', await fs())
+  await hide(true); await ex(); await w(2000); await hide(false); await w(2500); await tap(); console.log('Ende WÄHREND →', await fs())
+  await hide(true); await w(2000); await hide(false); await ex(); await w(2500); await tap(); console.log('Ende kurz NACH Rückkehr →', await fs())
+  await w(2000); await ex(); await w(500); await tap(); console.log('Selbst beendet (soll false) →', await fs())
+})

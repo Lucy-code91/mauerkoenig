@@ -1,6 +1,7 @@
 // Licht und Leben: Gras, Wolken, Lichtflecken, Schwebeteilchen, Treffer
 import { rng } from './data.js'
-import { canvas } from './art.js'
+import { waterPath } from './art.js'
+import { canvas, glow, schatten, hell, dunkel } from './farbe.js'
 import { sun } from './light.js'
 import * as W from './world.js'
 import { w } from './world.js'
@@ -47,3 +48,56 @@ export function tint(c, vw, vh) { if (sun.warm > 0.02) { const g = c.createLinea
 // Wellen im Wasser, Schockwellen, Bissspuren
 export function waves(c, dt) { for (const q of w.waves) { q.t += dt * 2.6; const k = Math.min(1, q.t), r = q.r + (q.to - q.r) * (1 - Math.pow(1 - k, 3)); c.globalAlpha = (1 - k) * (q.a || 0.8); c.strokeStyle = q.col; c.lineWidth = q.lw || 2 + 7 * (1 - k); c.beginPath(); c.ellipse(q.x, q.y, r, r * (q.sq || 1), 0, 0, TAU); c.stroke() } c.globalAlpha = 1; w.waves = w.waves.filter(q => q.t < 1) }
 export function slashes(c, dt) { for (const s of w.slashes) { s.t += dt * 5.5; const k = Math.min(1, s.t); c.save(); c.translate(s.x, s.y); c.rotate(s.a); c.globalAlpha = 1 - k * k; c.fillStyle = s.col; for (const q of [-1, 1]) { c.beginPath(); const y = q * (15 - k * 11); c.moveTo(-14, y); c.quadraticCurveTo(0, y + q * 9, 15, y); c.quadraticCurveTo(0, y + q * 3, -14, y); c.fill(); for (let i = -1; i < 2; i++) { c.beginPath(); c.moveTo(i * 8 - 3, y + q * 4); c.lineTo(i * 8, y - q * 6); c.lineTo(i * 8 + 3, y + q * 4); c.fill() } } c.strokeStyle = s.col; c.lineWidth = 2; c.beginPath(); for (let i = 0; i < 5; i++) { const a = i * 1.257 + s.x, r = 10 + k * 22; c.moveTo(Math.cos(a) * r, Math.sin(a) * r); c.lineTo(Math.cos(a) * (r + 8 * (1 - k)), Math.sin(a) * (r + 8 * (1 - k))) } c.stroke(); c.restore() } w.slashes = w.slashes.filter(s => s.t < 1) }
+// Wasser: zwei Lichtnetze ziehen gegeneinander, dazu Glanzpunkte und Seerosenblätter
+let caustT
+function caustics() {
+  const S = 192, q = rng(41), P = Array.from({ length: 26 }, () => [q() * S, q() * S]); caustT = canvas(S, S); const c = caustT.getContext('2d'), I = c.createImageData(S, S), D = I.data
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { let a = 1e9, b = 1e9; for (const p of P) { let dx = Math.abs(x - p[0]), dy = Math.abs(y - p[1]); if (dx > S / 2) dx = S - dx; if (dy > S / 2) dy = S - dy; const d = dx * dx + dy * dy; if (d < a) { b = a; a = d } else if (d < b) b = d } const k = Math.max(0, 1 - (Math.sqrt(b) - Math.sqrt(a)) / 9), i = (y * S + x) * 4; D[i] = 225; D[i + 1] = 255; D[i + 2] = 245; D[i + 3] = k * k * 235 }
+  c.putImageData(I, 0, 0)
+}
+const pads = {}
+function padPic(v) {
+  if (pads[v]) return pads[v]; const S = 160, p = canvas(S, S), c = p.getContext('2d'), R1 = 62, a = v * 1.7; c.translate(80, 80)
+  const cut = r => { c.beginPath(); c.moveTo(Math.cos(a) * r * 0.12, Math.sin(a) * r * 0.12); c.arc(0, 0, r, a + 0.2, a + TAU - 0.2); c.closePath() }
+  c.fillStyle = 'rgba(4,30,30,.4)'; c.save(); c.translate(4, 8); cut(R1); c.fill(); c.restore(); c.fillStyle = '#2c6a35'; cut(R1); c.fill()
+  const g = c.createRadialGradient(-18, -22, 6, 0, 0, R1); g.addColorStop(0, '#9fd46a'); g.addColorStop(0.6, '#5fa84a'); g.addColorStop(1, '#3f8a44'); c.fillStyle = g; cut(R1 - 3); c.fill()
+  c.strokeStyle = 'rgba(214,240,150,.5)'; c.lineWidth = 1.6; c.beginPath(); for (let i = 1; i < 12; i++) { const b = a + i / 12 * TAU; c.moveTo(0, 0); c.lineTo(Math.cos(b) * (R1 - 10), Math.sin(b) * (R1 - 10)) } c.stroke(); c.strokeStyle = 'rgba(235,255,190,.55)'; c.lineWidth = 2.4; c.beginPath(); c.arc(0, 0, R1 - 5, 3.3, 5.1); c.stroke()
+  if (v % 2) for (const [n, r, col] of [[8, 25, '#e98fbd'], [8, 19, '#f7bfd8'], [6, 12, '#fff0f6']]) for (let i = 0; i < n; i++) { c.save(); c.translate(22, 20); c.rotate(i / n * TAU + r); c.fillStyle = 'rgba(110,30,80,.25)'; c.beginPath(); c.ellipse(r * 0.6, 2, r * 0.52, r * 0.24, 0, 0, TAU); c.fill(); c.fillStyle = col; c.beginPath(); c.ellipse(r * 0.6, 0, r * 0.5, r * 0.22, 0, 0, TAU); c.fill(); c.restore() }
+  if (v % 2) { c.fillStyle = '#ffd34a'; c.beginPath(); c.arc(22, 20, 6, 0, TAU); c.fill() } return (pads[v] = p)
+}
+export function water(c, L, vis, night) {
+  const see = L.water.filter(o => vis(o, o.r + 20)); if (see.length) {
+    if (!caustT) caustics(); const t = w.t
+    for (const o of see) { c.save(); waterPath(c, o, -3); c.clip(); const X = o.x - o.r - 10, Y = o.y - o.r - 10, D = o.r * 2 + 20
+      for (const [s, a, dx, dy] of [[170, 0.26, 7, 4], [250, 0.17, -6, 5]]) { const ax = ((t * dx + Math.sin(t * 0.7) * 6) % s + s) % s, ay = ((t * dy) % s + s) % s; c.globalAlpha = a * (1 - night * 0.55); for (let x = Math.floor((X - ax) / s) * s + ax; x < X + D; x += s) for (let y = Math.floor((Y - ay) / s) * s + ay; y < Y + D; y += s) c.drawImage(caustT, x, y, s, s) }
+      // Himmel spiegelt sich am oberen Rand, der Rand liegt im Schatten der Böschung
+      const g = c.createLinearGradient(0, o.y - o.r, 0, o.y + o.r); g.addColorStop(0, 'rgba(4,28,38,.42)'); g.addColorStop(0.22, 'rgba(4,28,38,.05)'); g.addColorStop(0.7, 'rgba(190,235,245,0)'); g.addColorStop(1, 'rgba(200,240,250,.22)'); c.globalAlpha = 1; c.fillStyle = g; c.fillRect(X, Y, D, D); c.restore()
+      c.fillStyle = '#fff'; for (let i = 0; i < Math.min(9, o.r / 12); i++) { const f = Math.sin(t * (1.1 + i * 0.13) + i * 2.4 + o.x); if (f < 0.55) continue; const a = i * 2.4 + Math.floor((t * (1.1 + i * 0.13) + i * 2.4 + o.x) / TAU) * 1.7, d = o.r * 0.82 * Math.sqrt((i * 0.37 + 0.13) % 1), k = (f - 0.55) * 2.2, x = o.x + Math.cos(a) * d, y = o.y + Math.sin(a) * d; c.globalAlpha = k * 0.85; c.beginPath(); c.moveTo(x - 6 * k, y); c.quadraticCurveTo(x, y, x, y - 5 * k); c.quadraticCurveTo(x, y, x + 6 * k, y); c.quadraticCurveTo(x, y, x, y + 5 * k); c.quadraticCurveTo(x, y, x - 6 * k, y); c.fill() } c.globalAlpha = 1 } }
+  for (const p of L.pads) if (vis(p, 60)) { const b = Math.sin(w.t * 0.9 + p.x) * 1.4, on = Math.hypot(w.hero.x - p.x, w.hero.y - p.y) < p.r, s = p.r * 1.29 * (on ? 0.97 : 1); c.save(); c.translate(p.x, p.y + b * 0.5 + (on ? 1.5 : 0)); c.rotate(b * 0.018); c.drawImage(padPic((p.x | 0) % 4 & 3), -s, -s * 0.94, s * 2, s * 1.88); c.restore() }
+}
+// Sonnenplatz: warmer Fleck und ein Bündel Strahlen, das langsam wandert
+let rayT, spotT
+function rayPic() { rayT = canvas(128, 256); const c = rayT.getContext('2d'), g = c.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, 'rgba(255,226,140,0)'); g.addColorStop(0.35, 'rgba(255,226,140,.5)'); g.addColorStop(0.85, 'rgba(255,214,110,.75)'); g.addColorStop(1, 'rgba(255,214,110,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 256); const m = c.createLinearGradient(0, 0, 128, 0); m.addColorStop(0, 'rgba(0,0,0,0)'); m.addColorStop(0.5, '#000'); m.addColorStop(1, 'rgba(0,0,0,0)'); c.globalCompositeOperation = 'destination-in'; c.fillStyle = m; c.fillRect(0, 0, 128, 256) }
+export function sunspot(c, s, k) {
+  if (k < 0.02) return; if (!rayT) rayPic(); const t = w.t, r = s.r || 62
+  glow(c, s.x, s.y, r * 1.8, '#ffa82a', 0.5 * k, 1); glow(c, s.x, s.y, r * 1.2, '#ffc64a', 0.2 * k, 1)
+  c.save(); c.globalCompositeOperation = 'lighter'; c.translate(s.x, s.y + r * 0.35); c.transform(1, 0, -0.34, 1, 0, 0)
+  for (let i = 0; i < 5; i++) { const f = 0.5 + 0.5 * Math.sin(t * 0.55 + i * 1.9 + s.x), W = r * (0.28 + 0.14 * (i % 3)); c.globalAlpha = k * (0.1 + 0.2 * f); c.drawImage(rayT, (i - 2) * r * 0.36 - W / 2 + Math.sin(t * 0.3 + i) * 4, -r * 3.1, W, r * 3.2) } c.restore()
+  for (let i = 0; i < 6; i++) { const q = (t * 0.16 + i * 0.17 + s.y * 0.01) % 1, x = s.x + Math.sin(i * 2.3 + t * 0.4) * r * 0.62, y = s.y + r * 0.35 - q * r * 1.5; glow(c, x, y, 5, '#fff3b8', k * Math.sin(q * Math.PI) * 0.9, 1) }
+}
+// Glitzersteine: geschliffen, mit Lichtkante
+const gems = {}
+function gemPic(col) { if (gems[col]) return gems[col]; const g = canvas(48, 48), c = g.getContext('2d'); c.translate(24, 24); const P = [[0, -20], [14, -8], [11, 12], [0, 21], [-11, 12], [-14, -8]], F = [[0, 1, 0.45], [1, 2, -0.12], [2, 3, -0.4], [3, 4, -0.3], [4, 5, 0.05], [5, 0, 0.7]]; for (const [a, b, l] of F) { c.fillStyle = l > 0 ? hell(col, l) : dunkel(col, -l); c.beginPath(); c.moveTo(0, -3); c.lineTo(...P[a]); c.lineTo(...P[b]); c.closePath(); c.fill() } c.fillStyle = hell(col, 0.55); c.beginPath(); c.moveTo(0, -11); c.lineTo(7, -4); c.lineTo(0, 7); c.lineTo(-7, -4); c.closePath(); c.fill(); c.strokeStyle = dunkel(col, 0.55); c.lineWidth = 2; c.lineJoin = 'round'; c.beginPath(); P.forEach(p => c.lineTo(...p)); c.closePath(); c.stroke(); c.fillStyle = '#fff'; c.beginPath(); c.arc(-5, -9, 2.4, 0, TAU); c.fill(); return (gems[col] = g) }
+export function gem(c, x, y, t, col = '#ff7fd2', s = 1) { const b = Math.abs(Math.sin(t * 5)) * Math.max(0, 1 - t) * 9 + Math.sin(t * 3 + x) * 1.2; schatten(c, x + 1, y + 5, 7 * s, 4 * s, 0.4); glow(c, x, y - 3 - b, 17 * s, col, 0.4, 1); const k = Math.cos(t * 2.6 + x); c.save(); c.translate(x, y - 4 - b); c.scale(s * (0.55 + 0.45 * Math.abs(k)), s); c.drawImage(gemPic(col), -8, -8, 16, 16); c.restore() }
+const twinkle = (c, x, y, r) => { c.beginPath(); c.moveTo(x, y - r); c.quadraticCurveTo(x, y, x + r, y); c.quadraticCurveTo(x, y, x, y + r); c.quadraticCurveTo(x, y, x - r, y); c.quadraticCurveTo(x, y, x, y - r); c.fill() }
+export function spot(c, s) {
+  if (!spotT) { spotT = canvas(120, 100); const q = spotT.getContext('2d'); q.scale(2, 2); q.translate(30, 27); const R0 = rng(5); for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, r = 3.5 + R0() * 3; q.fillStyle = 'rgba(20,16,12,.35)'; q.beginPath(); q.ellipse(Math.cos(a) * 17 + 1.5, Math.sin(a) * 11 + 2.5, r * 1.1, r * 0.8, 0, 0, TAU); q.fill(); q.fillStyle = ['#7a5a3c', '#8d6a46', '#6b4d33'][i % 3]; q.beginPath(); q.ellipse(Math.cos(a) * 17, Math.sin(a) * 11, r, r * 0.75, a, 0, TAU); q.fill(); q.fillStyle = 'rgba(255,225,170,.3)'; q.beginPath(); q.ellipse(Math.cos(a) * 17 - 1, Math.sin(a) * 11 - 1.2, r * 0.5, r * 0.3, a, 0, TAU); q.fill() } const g = q.createRadialGradient(0, 0, 2, 0, 0, 16); g.addColorStop(0, '#2c1c1c'); g.addColorStop(1, 'rgba(60,40,30,.0)'); q.fillStyle = g; q.fillRect(-18, -14, 36, 28); for (const [x, y, z, a, col] of [[-6, 1, 0.8, -0.5, '#c86ae8'], [7, 0, 0.75, 0.5, '#ff9ad8'], [0, -3, 1, 0, '#ff6fc8'], [2, 5, 0.6, 0.3, '#ffb3e4']]) { q.save(); q.translate(x, y); q.rotate(a); q.drawImage(gemPic(col), -9 * z, -10 * z, 18 * z, 18 * z); q.restore() } }
+  const f = w.t + s.ph; glow(c, s.x, s.y, 34 + Math.sin(f * 2) * 4, '#ff7fd2', 0.34 + s.p * 0.4, 1); c.drawImage(spotT, s.x - 30, s.y - 27, 60, 50)
+  c.fillStyle = '#fff'; for (let i = 0; i < 3; i++) { const q = Math.sin(f * 2.2 + i * 2.1); if (q > 0) { c.globalAlpha = q; twinkle(c, s.x - 9 + i * 9, s.y - 9 + (i % 2) * 9, 7 * q) } } c.globalAlpha = 1
+}
+// Teilchen: Staub als weiche Wolke, Funken als Tropfen mit Schweif
+export function particles(c) {
+  for (const p of w.parts) { const k = 1 - p.t / p.l; if (k <= 0) continue; if (p.col[0] !== '#') { glow(c, p.x, p.y, p.r * (2.6 - k), '#e2d0a4', 0.5 * k); continue }
+    const v = Math.hypot(p.vx, p.vy), l = Math.min(9, v * 0.035); c.globalAlpha = Math.min(1, k * 1.6); c.strokeStyle = p.col; c.lineWidth = p.r * 1.5 * (0.4 + k * 0.6); c.lineCap = 'round'; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - p.vx / (v || 1) * l - 0.01, p.y - p.vy / (v || 1) * l); c.stroke() }
+  c.globalAlpha = 1
+}

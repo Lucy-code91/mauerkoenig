@@ -336,5 +336,54 @@ export function resident(i) {
   return { ...R, idle: tr('Schön hier. Ich bleibe noch ein wenig.'), q: [{ ...q, done: tr('Du bist ein Schatz. Hier, das habe ich unterwegs gefunden.') }] }
 }
 // Englisch: alle Texte der Tabellen einmal übersetzen (en.js)
-export const TABLES = { RARITY, PREY, AREAS, WILD_A, WILD_B, WILD_T, ENEMY, JOBS, TRAITS, SKILLS, SLOTS, GEAR, BUILD, HEIR, TRIPS, FINDS, ACHIEV, GOALS, FOES, CHAMPS, TITLE, ROLES, RESIDENTS }
+// ---------- Version 3: Richtungen der fünf Knöpfe, Gruppen der übrigen Fähigkeiten ----------
+export const DIRS = {
+  sprint: [['weit', 'Weiter Satz', '45 % weiter und schneller wieder bereit'], ['ramm', 'Rammstoss', 'Triffst du dabei Gegner, werden sie gerammt und betäubt']],
+  zunge: [['peitsche', 'Lange Peitsche', '45 % mehr Reichweite'], ['gift', 'Giftzunge', 'Getroffene Gegner verlieren 5 Sekunden lang Leben']],
+  wirbel: [['wind', 'Wirbelwind', 'Du drehst dich 1,8 Sekunden weiter und kannst dabei laufen'], ['beben', 'Erdbeben', 'Ein einziger Schlag, 50 % grösser und mit langer Betäubung']],
+  tarn: [['schatten', 'Schattenlauf', 'Getarnt bist du 35 % schneller und heilst dich'], ['hinterhalt', 'Hinterhalt', 'Der erste Biss aus der Tarnung sitzt dreifach']],
+  ruf: [['jagd', 'Jagdruf', 'Dein Volk beisst auch Gegner'], ['schutz', 'Schutzruf', 'Heilt dich sofort, und du steckst 40 % weniger ein']],
+}
+for (const k in DIRS) DIRS[k] = DIRS[k].map(([id, name, what]) => ({ id, name, what }))
+export const GROUPS = {
+  kraft: { name: 'Kraft', icon: 'bite', l: ['biss', 'konter'] },
+  zaeh: { name: 'Zähigkeit', icon: 'heart', l: ['leben', 'panzer', 'nachwachs', 'doppel'] },
+  flink: { name: 'Flinkheit', icon: 'way', l: ['tempo', 'waerme'] },
+  glueck: { name: 'Jagdglück', icon: 'glitter', l: ['gourmet', 'nase', 'rausch', 'lehre'] },
+  rudel: { name: 'Rudel', icon: 'nest', l: ['bund', 'vorbild', 'brut', 'pfad'] },
+}
+
+// ---------- Funde ----------
+export const TIER = [{ name: 'Gewöhnlicher Fund', col: '#c3cdb6', dark: '#5f6e58' }, { name: 'Seltener Fund', col: '#6fc4ff', dark: '#1f6f9e' }, { name: 'Legendärer Fund', col: '#ffb83c', dark: '#a8630c' }]
+// v: Grundwert, of: Namenszusatz seltener Stücke
+export const PROPS = {
+  biss: { v: 0.12, eff: 'Bisskraft', of: 'der Wucht' }, leben: { v: 0.14, eff: 'Leben', of: 'der Ausdauer' }, tempo: { v: 0.05, eff: 'Tempo', of: 'der Eile' },
+  glitter: { v: 0.15, eff: 'Glitzer aus Fundstellen', of: 'der Elster' }, xp: { v: 0.1, eff: 'Erfahrung', of: 'der Weisheit' }, prod: { v: 0.1, eff: 'Leistung des Volks', of: 'der Mauer' },
+  krit: { v: 0.05, eff: 'Chance auf Volltreffer', of: 'des Falken' }, cd: { v: 0.06, eff: 'schneller bereite Knöpfe', of: 'der Frische' }, panzer: { v: 0.05, eff: 'weniger Schaden', of: 'der Schildkröte' },
+  boss: { v: 0.2, eff: 'Schaden gegen Bosse', of: 'der Helden' }, combo: { v: 0.25, eff: 'Wert von Fangserien', of: 'des Jagdfiebers' }, find: { v: 0.2, eff: 'öfter Fundstücke', of: 'der Neugier' },
+  bund: { v: 0.12, eff: 'Stärke der Begleiter', of: 'der Freundschaft' }, heat: { v: 0.12, eff: 'länger warm', of: 'der Sonne' },
+}
+export const SLOTP = { kopf: ['xp', 'krit', 'prod', 'cd', 'leben', 'bund'], ruecken: ['panzer', 'leben', 'tempo', 'glitter', 'heat', 'combo'], krallen: ['biss', 'krit', 'boss', 'find', 'cd', 'tempo'] }
+export const LOOKS = {
+  pilz: { slot: 'kopf', name: 'Pilzhut' }, schneck: { slot: 'kopf', name: 'Schneckenhelm' }, nuss: { slot: 'kopf', name: 'Nussschale' }, blatthut: { slot: 'kopf', name: 'Blatthut' },
+  moos: { slot: 'ruecken', name: 'Moosmantel' }, feder: { slot: 'ruecken', name: 'Federumhang' }, panzer: { slot: 'ruecken', name: 'Käferpanzer' }, rinde: { slot: 'ruecken', name: 'Rindenschild' },
+  stein: { slot: 'krallen', name: 'Steinkrallen' }, kupfer: { slot: 'krallen', name: 'Kupferkrallen' }, glas: { slot: 'krallen', name: 'Glaskrallen' },
+}
+export const LEGS = {
+  glutfinger: { slot: 'kopf', p: 'cd', name: 'Glühender Fingerhut', what: 'Dein Sprint hinterlässt eine Feuerspur.' },
+  frosch: { slot: 'kopf', p: 'krit', name: 'Froschkönigs Krone', what: 'Dein Zungenschlag zieht Gegner und Beute zu dir.' },
+  kapuze: { slot: 'kopf', p: 'krit', name: 'Schattenkapuze', what: 'Der erste Biss aus der Tarnung sitzt fünffach.' },
+  sonne: { slot: 'kopf', p: 'leben', name: 'Sonnenblumenhut', what: 'Jeder Sieg heilt dich um 8 % und verlängert die Sonnenkraft um 4 s.' },
+  klette: { slot: 'ruecken', p: 'panzer', name: 'Klettenmantel', what: 'Dein Schwanzwirbel zieht alle Gegner heran.' },
+  igel: { slot: 'ruecken', p: 'leben', name: 'Igelmantel', what: 'Wer dich trifft, bekommt den dreifachen Biss zurück.' },
+  puste: { slot: 'ruecken', p: 'tempo', name: 'Pusteblumen-Umhang', what: 'Knapp ausgewichen? Alle Knöpfe sind 2 s früher bereit.' },
+  knall: { slot: 'ruecken', p: 'panzer', name: 'Knallerbsen-Rucksack', what: 'Dein abgeworfener Schwanz explodiert.' },
+  bernstein: { slot: 'krallen', p: 'biss', name: 'Bernsteinkrallen', what: 'Jeder fünfte Biss schlägt als Blitz auf drei Gegner über.' },
+  rudel: { slot: 'krallen', p: 'cd', name: 'Rudelpfoten', what: 'Beisst du zu, beissen deine Begleiter aus der Ferne mit.' },
+  reif: { slot: 'krallen', p: 'krit', name: 'Raureifkrallen', what: 'Deine Bisse bremsen Gegner um die Hälfte.' },
+  stern: { slot: 'krallen', p: 'biss', name: 'Sternkrallen', what: 'Nach jedem Sieg kreisen 6 s lang Sternsplitter um dich.' },
+}
+
+
+export const TABLES = { RARITY, PREY, AREAS, WILD_A, WILD_B, WILD_T, ENEMY, JOBS, TRAITS, SKILLS, SLOTS, GEAR, BUILD, HEIR, TRIPS, FINDS, ACHIEV, GOALS, FOES, CHAMPS, TITLE, ROLES, RESIDENTS, DIRS, GROUPS, TIER, PROPS, LOOKS, LEGS }
 if (en) localise(TABLES)

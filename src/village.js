@@ -1,10 +1,11 @@
 // Zeichnungen für Dorf, Bewohner, Hecken und Geheimnisse
-import { canvas, shadeOf as shade, star } from './art.js'
+import { canvas, shadeOf as shade, star, leaf3, pebble, moss } from './art.js'
+import { kugel, schatten, glow, dunkel, hell, mix } from './farbe.js'
 import { rng } from './data.js'
 const TAU = Math.PI * 2
 const el = (c, x, y, a, b, f, r = 0) => { c.fillStyle = f; c.beginPath(); c.ellipse(x, y, a, b, r, 0, TAU); c.fill() }
 const leaf = (c, x, y, s, a, f) => { c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = f; c.beginPath(); c.moveTo(-s, 0); c.quadraticCurveTo(0, -s * 0.65, s, 0); c.quadraticCurveTo(0, s * 0.65, -s, 0); c.fill(); c.strokeStyle = 'rgba(0,0,0,.2)'; c.lineWidth = 1; c.beginPath(); c.moveTo(-s, 0); c.lineTo(s, 0); c.stroke(); c.restore() }
-const slab = (c, x, y, a, b, f) => { el(c, x + 2, y + 5, a, b, 'rgba(0,0,0,.28)'); el(c, x, y + 4, a, b, shade(f, 0.72)); el(c, x, y, a, b, f); el(c, x - a * 0.25, y - b * 0.3, a * 0.4, b * 0.25, 'rgba(255,255,255,.18)') }
+const slab = (c, x, y, a, b, f) => { schatten(c, x + 3, y + 6, a * 1.15, b * 1.1, 0.5); el(c, x, y + 4, a + 0.8, b + 0.8, dunkel(f, 0.62)); kugel(c, x, y, a, b, f, 0, 0.8) }
 const block = (c, x, y, w, h, f) => { c.fillStyle = shade(f, 0.7); c.beginPath(); c.roundRect(x, y + 3, w, h, 6); c.fill(); c.fillStyle = f; c.beginPath(); c.roundRect(x, y, w, h, 6); c.fill(); c.fillStyle = 'rgba(255,255,255,.2)'; c.fillRect(x + 5, y + 2, w - 10, 2) }
 const jar = (c, x, y, f) => { el(c, x + 1, y + 11, 10, 5, 'rgba(0,0,0,.25)'); c.fillStyle = 'rgba(215,240,240,.75)'; c.beginPath(); c.roundRect(x - 8, y - 9, 16, 20, 5); c.fill(); c.fillStyle = f; c.beginPath(); c.roundRect(x - 6.5, y - 2, 13, 11, 3); c.fill(); c.fillStyle = '#a9713a'; c.fillRect(x - 6, y - 13, 12, 5) }
 // Sandmulde für die Eier, Futter und Glitzer am Eingang
@@ -27,10 +28,20 @@ export function lair(c, o, done, ready, t) {
   c.strokeStyle = 'rgba(30,16,12,.5)'; c.lineWidth = 3; for (let i = -1; i < 2; i++) { c.beginPath(); c.moveTo(o.x - 14 + i * 9, o.y - 16); c.quadraticCurveTo(o.x - 8 + i * 9, o.y, o.x - 14 + i * 9, o.y + 18); c.stroke() }
   if (done) { c.strokeStyle = '#6b4a2a'; c.lineWidth = 4; c.beginPath(); c.moveTo(o.x, o.y - 48); c.lineTo(o.x, o.y - 92); c.stroke(); c.fillStyle = '#7bd45a'; c.beginPath(); c.moveTo(o.x, o.y - 92); c.lineTo(o.x + 28, o.y - 84 + Math.sin(t * 3) * 2); c.lineTo(o.x, o.y - 74); c.fill() }
 }
+// Arena für den Bosskampf: Sand mit Spuren, ringsum Findlinge
+const arenen = {}
+export function arena(i, rx, ry) {
+  if (arenen.i === i) return arenen.cv; const W = rx * 2 + 130, H = ry * 2 + 140, Q = 1.5, cv = canvas(W * Q, H * Q), c = cv.getContext('2d'), q = rng(i + 3); c.scale(Q, Q); c.translate(W / 2, H / 2)
+  c.save(); c.scale(1, ry / rx); const g = c.createRadialGradient(-40, -50, 20, 0, 0, rx + 14); g.addColorStop(0, '#ecdcae'); g.addColorStop(0.7, '#d2bb82'); g.addColorStop(1, '#a08a58'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, rx + 14, 0, TAU); c.fill(); c.clip(); c.restore()
+  for (let k = 0; k < 420; k++) { const a = q() * TAU, d = Math.sqrt(q()); el(c, Math.cos(a) * d * rx, Math.sin(a) * d * ry, 0.8 + q() * 5, 0.7 + q() * 2.6, q() < 0.5 ? 'rgba(110,82,38,.2)' : 'rgba(255,248,220,.26)', q() * 3) }
+  c.lineCap = 'round'; for (let k = 0; k < 12; k++) { const a = q() * TAU, d = 0.3 + q() * 0.6, x = Math.cos(a) * d * rx, y = Math.sin(a) * d * ry; c.strokeStyle = 'rgba(96,66,30,.28)'; c.lineWidth = 2.4; for (let j = 0; j < 3; j++) { c.beginPath(); c.moveTo(x + j * 7, y); c.quadraticCurveTo(x + j * 7 + 5, y + 9, x + j * 7 + 4, y + 22); c.stroke() } }
+  for (let k = 0; k < 34; k++) { const a = k / 34 * TAU, s = 15 + q() * 11, x = Math.cos(a) * (rx + 20), y = Math.sin(a) * (ry + 24); pebble(c, x, y, s, q, ['#9aa39e', '#868f8b', '#b3bab2']); if (q() < 0.5) moss(c, x + s * 0.5, y + s * 0.4, 6 + q() * 5, q, ['#6d9440', '#8bab54']) }
+  arenen.i = i; return (arenen.cv = cv)
+}
 // Kampfring von innen
 export function ringGround(L) {
   const Q = 1.5, cv = canvas((L.w + 120) * Q, (L.h + 120) * Q), c = cv.getContext('2d'), q = rng(44); c.scale(Q, Q); c.translate(60, 60); const cx = L.w / 2, cy = L.h / 2
-  c.fillStyle = '#3e4a3c'; c.fillRect(-60, -60, L.w + 120, L.h + 120); for (let i = 0; i < 900; i++) el(c, q() * 700 - 60, q() * 840 - 60, 5 + q() * 17, 3 + q() * 9, ['#46543f', '#39453a', '#54633f', '#4b4a38'][i % 4], q() * 3)
+  c.fillStyle = '#3e4a3c'; c.fillRect(-60, -60, L.w + 120, L.h + 120); for (let i = 0; i < 900; i++) el(c, q() * 700 - 60, q() * 840 - 60, 5 + q() * 17, 3 + q() * 9, ['#46543f', '#39453a', '#54633f', '#4b4a38'][i % 4], q() * 3); for (let i = 0; i < 60; i++) moss(c, q() * 700 - 60, q() * 840 - 60, 8 + q() * 12, q, ['#5d8c3e', '#7aa84c'])
   for (let r = 0; r < 3; r++) { const n = 34 + r * 6; for (let i = 0; i < n; i++) { const a = i / n * TAU + r, k = 1.0 + r * 0.1; slab(c, cx + Math.cos(a) * L.w * 0.46 * k, cy + Math.sin(a) * L.h * 0.47 * k, 17 + q() * 7, 13 + q() * 5, ['#8a938f', '#767f7c', '#9ca49f', '#7d8a6c'][(i * 7 + r) % 4]) } }
   c.save(); c.translate(cx, cy); c.scale(L.w * 0.445, L.h * 0.455); const s = c.createRadialGradient(-0.2, -0.3, 0.1, 0, 0, 1); s.addColorStop(0, '#ead9a8'); s.addColorStop(0.75, '#d3bd85'); s.addColorStop(1, '#a58f5c'); c.fillStyle = s; c.beginPath(); c.arc(0, 0, 1, 0, TAU); c.fill(); c.restore()
   for (let i = 0; i < 240; i++) { const a = q() * TAU, d = Math.sqrt(q()) * 0.97; el(c, cx + Math.cos(a) * d * L.w * 0.43, cy + Math.sin(a) * d * L.h * 0.44, 1.5 + q() * 8, 1 + q() * 4, q() < 0.5 ? 'rgba(120,92,44,.16)' : 'rgba(255,246,214,.2)', q() * 3) }
@@ -51,10 +62,13 @@ export function nestDeco(c, n, l, t, home) {
 let hedge
 export function hedgeTile() {
   if (hedge) return hedge
-  hedge = canvas(600, 260); const c = hedge.getContext('2d'), q = rng(5); c.scale(2, 2)
-  for (let i = 0; i < 190; i++) { const x = q() * 300, y = 22 + q() * 90; for (const o of [0, 300, -300]) leaf(c, x + o, y, 15 + q() * 9, q() * 6, ['#234a2c', '#2d5a35', '#376a3d', '#1d3f27'][i % 4]) }
-  c.strokeStyle = '#5b4630'; c.lineWidth = 3; for (let k = 0; k < 3; k++) { c.beginPath(); for (let x = 0; x <= 300; x += 10) c.lineTo(x, 45 + k * 20 + Math.sin(x / 300 * TAU * (k + 1)) * 13); c.stroke() }
-  for (let i = 0; i < 9; i++) { const x = 15 + i * 33, y = 40 + q() * 55; for (let k = 0; k < 5; k++) el(c, x + Math.cos(k * 1.26) * 4, y + Math.sin(k * 1.26) * 4, 3.4, 3.4, '#f0b7cf'); el(c, x, y, 2.4, 2.4, '#ffd257') }
+  // Dichte Hecke: dunkles Innere, helle Blätter obenauf, dazwischen Blüten
+  hedge = canvas(780, 338); const c = hedge.getContext('2d'), q = rng(5); c.scale(2.6, 2.6)
+  const put = (n, y0, y1, s0, s1, cols) => { for (let i = 0; i < n; i++) { const x = q() * 300, y = y0 + q() * (y1 - y0), s = s0 + q() * (s1 - s0), a = q() * 6, f = cols[i % cols.length]; for (const o of [0, 300, -300]) if (x + o > -30 && x + o < 330) leaf3(c, x + o, y, s, a, f) } }
+  for (let x = -10; x < 320; x += 13) el(c, x, 65, 22, 44, '#0f2417')
+  put(120, 18, 114, 14, 22, ['#1d4427', '#234f2d', '#193a22']); c.strokeStyle = '#4a3522'; c.lineCap = 'round'; for (const [w, f, o] of [[5, '#241810', 1], [3.4, '#5b4630', 0], [1, '#92754f', -1]]) { c.strokeStyle = f; c.lineWidth = w; for (let k = 0; k < 3; k++) { c.beginPath(); for (let x = -10; x <= 310; x += 10) c.lineTo(x, 45 + o + k * 20 + Math.sin(x / 300 * TAU * (k + 1)) * 13); c.stroke() } }
+  put(105, 24, 106, 11, 18, ['#2f6a38', '#377541', '#2a5f34']); put(70, 28, 96, 8, 14, ['#4f9548', '#5fa552', '#478a44']); put(34, 30, 84, 6, 10, ['#86bf62', '#9ace6e'])
+  for (let i = 0; i < 11; i++) { const x = 12 + i * 27, y = 38 + q() * 54, r = 3.6 + q() * 1.6; el(c, x + 1, y + 2.6, r * 2, r * 1.7, 'rgba(6,22,12,.5)'); for (let k = 0; k < 5; k++) { const a = k * 1.257 + i; el(c, x + Math.cos(a) * r, y + Math.sin(a) * r + 0.7, r * 0.9, r * 0.8, '#b05a84'); el(c, x + Math.cos(a) * r, y + Math.sin(a) * r, r * 0.86, r * 0.74, '#f6bcd4'); el(c, x + Math.cos(a) * r * 1.2, y + Math.sin(a) * r * 1.2 - 0.4, r * 0.4, r * 0.3, '#fff0f6') } el(c, x, y, r * 0.5, r * 0.5, '#ffd257') }
   return hedge
 }
 let wood
@@ -62,12 +76,27 @@ export function woodPattern(c) { if (!wood) { const cv = canvas(256, 256), d = c
 
 // ---------- Orte ----------
 export function post(c, v, seen, p, t) { el(c, v.x + 8, v.y + 26, 34, 13, 'rgba(0,0,0,.28)'); c.fillStyle = '#7a5a38'; c.beginPath(); c.roundRect(v.x - 19, v.y - 64, 38, 92, 7); c.fill(); c.strokeStyle = 'rgba(0,0,0,.2)'; c.lineWidth = 2; for (const x of [-8, 3, 11]) { c.beginPath(); c.moveTo(v.x + x, v.y - 58); c.lineTo(v.x + x, v.y + 24); c.stroke() } el(c, v.x, v.y - 64, 19, 9, '#a5814f'); el(c, v.x, v.y - 64, 11, 5, '#8d6b40'); if (!seen) { c.fillStyle = '#ffe27a'; star(c, v.x, v.y - 92 + Math.sin(t * 3) * 4, 13) } else { c.strokeStyle = '#5b4630'; c.lineWidth = 3; c.beginPath(); c.moveTo(v.x, v.y - 66); c.lineTo(v.x, v.y - 104); c.stroke(); c.fillStyle = '#46b7e8'; c.beginPath(); c.moveTo(v.x, v.y - 104); c.lineTo(v.x + 27, v.y - 95); c.lineTo(v.x, v.y - 86); c.fill() } }
-export function caveMouth(c, o, t) { el(c, o.x + 6, o.y + 18, 58, 24, 'rgba(0,0,0,.3)'); el(c, o.x, o.y, 54, 38, '#6e7674'); el(c, o.x - 8, o.y - 9, 42, 24, '#89928f'); el(c, o.x + 3, o.y + 12, 30, 17, '#0e0b10'); c.globalAlpha = 0.45 + Math.sin(t * 2.4) * 0.25; for (const s of [-1, 1]) el(c, o.x + 3 + s * 7, o.y + 11, 2.6, 2.6, '#9be8ff'); c.globalAlpha = 1 }
+export function caveMouth(c, o, t) { schatten(c, o.x + 6, o.y + 16, 66, 34, 0.6); for (let i = 0; i < 11; i++) { const a = Math.PI * (0.92 + i / 10 * 1.16); slab(c, o.x + Math.cos(a) * 45, o.y + 6 + Math.sin(a) * 32, 15 + (i * 5 % 4), 13 + (i * 3 % 3), ['#89928f', '#6e7674', '#9aa39e'][i % 3]) } el(c, o.x + 3, o.y + 12, 30, 17, '#0e0b10'); c.globalAlpha = 0.45 + Math.sin(t * 2.4) * 0.25; for (const s of [-1, 1]) el(c, o.x + 3 + s * 7, o.y + 11, 2.6, 2.6, '#9be8ff'); c.globalAlpha = 1 }
 export function digSpot(c, d, t) { for (let i = 0; i < 7; i++) el(c, d.x + Math.cos(i * 0.9) * 13, d.y + Math.sin(i * 0.9) * 8, 10, 6, i % 2 ? '#6b4b2c' : '#7d5a36'); c.strokeStyle = '#d8b27a'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(d.x - 7, d.y - 5); c.lineTo(d.x + 7, d.y + 5); c.moveTo(d.x + 7, d.y - 5); c.lineTo(d.x - 7, d.y + 5); c.stroke(); const p = (t * 0.5 + d.x) % 2.5; if (p < 0.5) { c.fillStyle = '#ffe27a'; star(c, d.x + 9, d.y - 9, 9 * Math.sin(p * TAU), 4) } }
 export function chest(c, o, open, locked, t) { el(c, o.x + 3, o.y + 20, 36, 12, 'rgba(0,0,0,.35)'); if (!locked && !open) { const g = c.createRadialGradient(o.x, o.y, 5, o.x, o.y, 70); g.addColorStop(0, 'rgba(255,220,110,.55)'); g.addColorStop(1, 'rgba(255,220,110,0)'); c.fillStyle = g; c.fillRect(o.x - 70, o.y - 70, 140, 140) } c.fillStyle = '#7a4a22'; c.beginPath(); c.roundRect(o.x - 30, o.y - 8, 60, 30, 5); c.fill(); c.fillStyle = open ? '#1a0f08' : '#94602f'; c.beginPath(); c.roundRect(o.x - 31, o.y - 26, 62, 22, [14, 14, 3, 3]); c.fill(); if (open) for (let i = 0; i < 6; i++) { c.fillStyle = ['#ffe27a', '#ff9be0'][i % 2]; star(c, o.x - 20 + i * 8, o.y - 12 + Math.sin(t * 4 + i) * 2, 6, 4) } c.fillStyle = '#ffc93c'; c.fillRect(o.x - 31, o.y - 7, 62, 5); c.beginPath(); c.roundRect(o.x - 7, o.y - 12, 14, 16, 4); c.fill(); if (locked) { c.fillStyle = '#5b2a12'; c.beginPath(); c.arc(o.x, o.y - 6, 3, 0, TAU); c.fill() } }
 export function crystal(c, k, t) { c.save(); c.translate(k.x, k.y); el(c, 0, 14, 24, 9, 'rgba(0,0,0,.4)'); c.fillStyle = k.c; for (const [x, h, a] of [[0, 44, 0], [-12, 28, -0.4], [12, 31, 0.4]]) { c.save(); c.rotate(a + (k.hurt > 0 ? Math.sin(t * 60) * 0.06 : 0)); c.globalAlpha = 0.9; c.beginPath(); c.moveTo(x - 7, 12); c.lineTo(x - 8, 12 - h * 0.7); c.lineTo(x, 12 - h); c.lineTo(x + 8, 12 - h * 0.7); c.lineTo(x + 7, 12); c.fill(); c.fillStyle = 'rgba(255,255,255,.4)'; c.fillRect(x - 4, 8 - h * 0.6, 3, h * 0.55); c.fillStyle = k.c; c.restore() } c.restore() }
 export function runeStone(c, s, t) { slab(c, s.x, s.y, 42, 29, s.lit > 0 ? s.c : '#5d6070'); c.strokeStyle = s.lit > 0 ? '#fff' : s.c; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); for (let a = 0; a < 8; a += 0.4) c.lineTo(s.x + Math.cos(a) * a * 2.2, s.y + Math.sin(a) * a * 1.5); c.stroke() }
-export function caveGround(L) { const Q = 1.25, cv = canvas((L.w + 120) * Q, (L.h + 120) * Q), c = cv.getContext('2d'), q = rng(L.i + 9); c.scale(Q, Q); c.translate(60, 60); c.beginPath(); const p = []; for (let i = 0; i < 40; i++) { const a = i / 40 * TAU, k = 0.94 + q() * 0.12; p.push([L.w / 2 + Math.cos(a) * L.w * 0.52 * k, L.h / 2 + Math.sin(a) * L.h * 0.52 * k]) } p.forEach(x => c.lineTo(...x)); c.closePath(); c.save(); c.clip(); c.fillStyle = '#3d3a4c'; c.fillRect(-60, -60, 900, 1100); for (let i = 0; i < 420; i++) el(c, q() * L.w, q() * L.h, 8 + q() * 26, 5 + q() * 15, ['#454258', '#383548', '#4c4962', '#403d52'][i % 4], q() * 3); c.restore(); c.strokeStyle = '#1c1a26'; c.lineWidth = 26; c.stroke(); c.strokeStyle = '#5b5872'; c.lineWidth = 6; c.stroke(); for (let i = 0; i < 26; i++) { const [x, y] = p[Math.floor(q() * 40)]; el(c, x, y, 14 + q() * 16, 10 + q() * 12, '#2b2838') } el(c, L.w / 2, L.h - 60, 60, 34, 'rgba(255,240,190,.4)'); el(c, L.w / 2, L.h - 56, 40, 22, 'rgba(255,248,215,.65)'); return cv }
+const HOEHLE = { stein: ['#3d3a4c', ['#454258', '#383548', '#4c4962', '#403d52'], '#1c1a26', '#5b5872', ['#5b5872', '#474459', '#6d6a86']], erde: ['#4a3626', ['#54402c', '#432f20', '#5e4833', '#4b3827'], '#20150d', '#7a5c3e', ['#7a6248', '#5c4632', '#93785a']], eis: ['#33506a', ['#3c5d7a', '#2d4860', '#4a7090', '#365570'], '#12222f', '#8fc6e0', ['#a8d8ec', '#6fa6c4', '#d4f0fa']], moos: ['#2c4034', ['#34503c', '#28382e', '#3d5e44', '#304838'], '#111d17', '#58825e', ['#5f7a68', '#46594e', '#7d9a84']] }
+export function caveGround(L, art = 'stein') {
+  const [boden, flecken, rand, kante, steine] = HOEHLE[art], Q = 1.5, cv = canvas((L.w + 120) * Q, (L.h + 120) * Q), c = cv.getContext('2d'), q = rng((L.seed || L.i) + 9); c.scale(Q, Q); c.translate(60, 60)
+  const p = []; for (let i = 0; i < 44; i++) { const a = i / 44 * TAU, k = 0.95 + q() * 0.1; p.push([L.w / 2 + Math.cos(a) * L.w * 0.52 * k, L.h / 2 + Math.sin(a) * L.h * 0.52 * k]) }
+  const umriss = () => { c.beginPath(); p.forEach((x, i) => { const n = p[(i + 1) % 44]; c.quadraticCurveTo(x[0], x[1], (x[0] + n[0]) / 2, (x[1] + n[1]) / 2) }); c.closePath() }
+  umriss(); c.save(); c.clip(); c.fillStyle = boden; c.fillRect(-60, -60, L.w + 120, L.h + 120)
+  for (let i = 0; i < 520; i++) { c.globalAlpha = 0.55; el(c, q() * L.w, q() * L.h, 8 + q() * 30, 5 + q() * 17, flecken[i % 4], q() * 3) } c.globalAlpha = 1
+  for (let i = 0; i < 1500; i++) el(c, q() * L.w, q() * L.h, 0.7 + q() * 2, 0.6 + q() * 1.3, q() < 0.5 ? 'rgba(255,255,255,.09)' : 'rgba(0,0,0,.2)', q() * 3)
+  for (let i = 0; i < 70; i++) { const a = q() * TAU, d = 0.6 + q() * 0.36; pebble(c, L.w / 2 + Math.cos(a) * L.w * 0.5 * d, L.h / 2 + Math.sin(a) * L.h * 0.5 * d, 2 + q() * q() * 12, q, steine) }
+  c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = 1.4; for (let i = 0; i < 16; i++) { let x = q() * L.w, y = q() * L.h, a = q() * 6; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 5; k++) { a += (q() - 0.5) * 1.3; x += Math.cos(a) * 16; y += Math.sin(a) * 16; c.lineTo(x, y) } c.stroke() }
+  if (art === 'moos') for (let i = 0; i < 26; i++) { const a = q() * TAU, d = 0.55 + q() * 0.42; moss(c, L.w / 2 + Math.cos(a) * L.w * 0.5 * d, L.h / 2 + Math.sin(a) * L.h * 0.5 * d, 8 + q() * 13, q, ['#3f7a5a', '#58a070']) }
+  const g = c.createRadialGradient(L.w / 2, L.h / 2, L.w * 0.18, L.w / 2, L.h / 2, L.h * 0.56); g.addColorStop(0, 'rgba(255,240,210,.12)'); g.addColorStop(0.6, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.6)'); c.fillStyle = g; c.fillRect(0, 0, L.w, L.h); c.restore()
+  // Felsrand
+  umriss(); c.lineJoin = 'round'; c.strokeStyle = rand; c.lineWidth = 34; c.stroke(); c.strokeStyle = dunkel(kante, 0.35); c.lineWidth = 9; c.stroke(); for (let i = 0; i < 88; i++) { const [x, y] = p[i % 44], r = 13 + q() * 17, dx = (q() - 0.5) * 24, dy = (q() - 0.5) * 24; el(c, x + dx + 3, y + dy + 6, r * 1.05, r * 0.85, 'rgba(0,0,0,.45)'); pebble(c, x + dx, y + dy, r, q, [dunkel(steine[i % 3], 0.25 + q() * 0.25)]) }
+  if (!L.zu) { el(c, L.w / 2, L.h - 60, 66, 38, 'rgba(255,240,190,.22)'); el(c, L.w / 2, L.h - 58, 52, 29, 'rgba(255,240,190,.35)'); el(c, L.w / 2, L.h - 56, 38, 20, 'rgba(255,250,225,.7)') } return cv
+}
 
 // ---------- Bewohner ----------
 const eyes = (c, x, y, d, r = 4.5) => { for (const s of [-1, 1]) { el(c, x + s * d, y, r, r, '#fff'); el(c, x + s * d, y + 0.6, r * 0.6, r * 0.62, '#1a120c'); el(c, x + s * d + 1, y - 0.8, r * 0.22, r * 0.22, '#fff') } }

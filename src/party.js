@@ -6,7 +6,7 @@ import * as W from './world.js'
 import { w } from './world.js'
 import * as X from './explore.js'
 import * as F from './foes.js'
-import { Liz, look } from './lizard.js'
+import { Liz, look, lookOf, extra } from './lizard.js'
 import { sfx } from './audio.js'
 const R = Math.random, TAU = Math.PI * 2, dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), pick = a => a[Math.floor(R() * a.length)]
 export let list = []
@@ -28,11 +28,11 @@ const TALK = {
 export const role = p => roleOf(p.l)
 export function say(p, t, d = 2.6) { p.say = { t: d, txt: t } }
 const line = (p, k) => say(p, pick(SAY[role(p)][k]))
-export function bond(p, n) { if (G.addBond(p.l, n)) { const b = G.palLv(p.l); W.on.toast(`${tr('{0} ist jetzt Stufe {1} von 5! Leben und Biss +12 %', p.l.name, b)}`, 'gold'); p.max = G.compHp(p.l); if (!p.down) p.hp = p.max; sfx('level'); sparks(p, 9); G.diary(p.l, `${tr('Ich bin jetzt Stufe {0} von 5. Zusammen werden wir immer besser.', b)}`) } }
+export function bond(p, n) { if (G.addBond(p.l, n)) { const b = G.palLv(p.l); W.on.toast(`${tr('{0} ist jetzt Stufe {1} von 5! Leben und Biss +12 %', G.nameOf(p.l), b)}`, 'gold'); p.max = G.compHp(p.l); if (!p.down) p.hp = p.max; sfx('level'); sparks(p, 9); G.diary(p.l, `${tr('Ich bin jetzt Stufe {0} von 5. Zusammen werden wir immer besser.', b)}`) } }
 export function sparks(p, n = 4) { for (let i = 0; i < n; i++) w.floats.push({ x: p.x + (R() - 0.5) * 30, y: p.y - 14 + R() * 10, txt: '★', col: '#ffe27a', t: -i * 0.09, big: 0 }) }
 export function sync() {
   const h = w.hero, old = list
-  list = G.S.party.map((id, i) => { const l = G.S.liz.find(x => x.id === id); let p = old.find(q => q.id === id); G.comp(l); if (!p) { const at = w.pals.find(q => q.id === id) || { x: h.x - 40, y: h.y + (i ? 30 : -30) }; p = new Liz(at.x, at.y, 0.8 + l.r * 0.035, look(l.r, l.seed), h.a); p.id = id; p.hp = G.compHp(l); p.idle = 6 + R() * 8; p.bt = 0 } p.l = l; p.max = G.compHp(l); p.hp = Math.min(p.hp, p.max); return p })
+  list = G.S.party.map((id, i) => { const l = G.liz(id); let p = old.find(q => q.id === id); G.comp(l); if (!p) { const at = w.pals.find(q => q.id === id) || { x: h.x - 40, y: h.y + (i ? 30 : -30) }; p = new Liz(at.x, at.y, 0.8 + l.r * 0.035, lookOf(l), h.a); p.id = id; p.o = extra(l); if (l.tail !== undefined) p.tail = l.tail; p.hp = G.compHp(l); p.idle = 6 + R() * 8; p.bt = 0 } p.l = l; p.max = G.compHp(l); p.hp = Math.min(p.hp, p.max); return p })
 }
 export function gather() { const h = w.hero; list.forEach((p, i) => { p.teleport(h.x - Math.cos(h.a) * 40 + (i ? 32 : -32), h.y - Math.sin(h.a) * 40 + 24); p.st = 'f' }) }
 export function healAll(k) { for (const p of list) { p.hp = Math.min(p.max, p.hp + p.max * k); if (p.down && k >= 0.3) p.down = 0 } }
@@ -44,7 +44,7 @@ export function harm(p, dmg, e) {
 }
 export function onKill(e, x) {
   for (const p of list) {
-    if (p.down || dist(p, e) > 420) continue; const l = p.l, c = l.c
+    if (p.down || dist(p, e) > 420) continue; const l = p.l, c = l.c; wish('sieg', 1, p)
     c.beat[e.k0] = (c.beat[e.k0] || 0) + 1; bond(p, e.champ ? 8 : e.elite ? 3 : 1); if (R() < 0.3) line(p, 'win'); p.mood = 'froh'; p.moodT = 2
     if (c.beat[e.k0] === 1 && Object.keys(c.beat).length === 1) G.diary(l, `${tr('Mein erster Kampf an deiner Seite, gegen: {0}.', FOES[e.k0].name)}`)
     if (c.fear === e.k0 && c.beat[e.k0] >= 4) { c.fear = null; G.diary(l, `${tr('Ich habe keine Angst mehr vor: {0}. Dank dir.', FOES[e.k0].name)}`); W.on.toast(`${tr('{0} hat die Angst überwunden: {1}!', l.name, FOES[e.k0].name)}`, 'gold'); say(p, tr('Ich hab keine Angst mehr!'), 4); bond(p, 6) }
@@ -95,20 +95,21 @@ export function update(dt) {
       if (p.bait > 0) { p.bait -= dt; to = { x: b.x + Math.sin(w.t * 3) * 120, y: b.y + 150 } }
       else if (b.st === 'tired') { const a = Math.PI / 2 + (i ? 0.75 : -0.75); to = { x: b.x + Math.cos(a) * 92, y: b.y + 10 + Math.sin(a) * 80 }; if (p.bt <= 0 && dist(p, to) < 26) { p.bt = 0.6; p.bite = 1; W.palHit(G.compBite(l) * G.D.bossMul, p) } } else to = { x: h.x + (i ? 60 : -60), y: h.y + 46 }
     } else if (foes.length) {
-      const T = foes.sort((a, q) => (dist(a, h) + dist(a, p) * 0.5) - (dist(q, h) + dist(q, p) * 0.5))[Math.min(i, foes.length - 1)], d = dist(T, p); scared = c.fear === T.k0; const hurt = p.hp < p.max * 0.25
+      const T = foes.sort((a, q) => (dist(a, h) + dist(a, p) * 0.5) - (dist(q, h) + dist(q, p) * 0.5))[Math.min(i, foes.length - 1)], d = dist(T, p); scared = c.fear === T.k0 && !T.mini; const hurt = p.hp < p.max * 0.25
       if (!p.on) { p.on = 1; if (scared) say(p, `${tr('Oh nein, nicht das! {0}!', FOES[T.k0].name)}`); else if (R() < 0.45) line(p, 'fight') }
       if (hurt || (scared && T.st !== 'dizzy')) { const a = Math.atan2(p.y - T.y, p.x - T.x); to = d < 170 ? { x: p.x + Math.cos(a) * 60, y: p.y + Math.sin(a) * 60 } : null; p.mood = 'angst'; p.moodT = 0.3 }
       else { p.mood = 'wut'; p.moodT = 0.3; const a = T.a + Math.PI + (i ? 0.6 : -0.6), r = T.r + 17; to = { x: T.x + Math.cos(a) * r, y: T.y + Math.sin(a) * r }; if (d < T.r + 28 && p.bt <= 0 && T.z < 15) { p.bt = 0.72; p.bite = 1; p.a = Math.atan2(T.y - p.y, T.x - p.x); F.hit(T, G.compBite(l), p) } }
       // Im Notfall opfert ein Freund seinen Schwanz
-      if (c.bond >= 2 && w.hp < G.D.hp * 0.25 && w.hp > 0 && !(p.saveT > 0) && T.T === h) { p.saveT = 75; p.tail = 0; const t = p.p[13]; w.tailDrop = { x: (h.x + T.x) / 2, y: (h.y + T.y) / 2, t: 0, a: p.dir(13), c: p.look }; W.burst(t.x, t.y, '#ffb3a8', 9); line(p, 'low'); G.diary(l, tr('Es war knapp. Ich habe meinen Schwanz für dich geopfert.')); bond(p, 4); W.on.toast(`${tr('{0} opfert den Schwanz und lenkt die Gegner ab!', l.name)}`, 'good') }
+      if (c.bond >= 2 && l.tail !== 0 && w.hp < G.D.hp * 0.25 && w.hp > 0 && !(p.saveT > 0) && T.T === h) { p.saveT = 75; p.tail = 0; const t = p.p[13]; w.tailDrop = { x: (h.x + T.x) / 2, y: (h.y + T.y) / 2, t: 0, a: p.dir(13), c: p.look }; W.burst(t.x, t.y, '#ffb3a8', 9); line(p, 'low'); G.diary(l, tr('Es war knapp. Ich habe meinen Schwanz für dich geopfert.')); bond(p, 4); W.on.toast(`${tr('{0} opfert den Schwanz und lenkt die Gegner ab!', l.name)}`, 'good') }
     } else {
       p.on = 0; const a = h.a + Math.PI + (i ? 0.7 : -0.7), f = { x: h.x + Math.cos(a) * 52, y: h.y + Math.sin(a) * 52 }, d = dist(p, f), rest = h.v < 12
       if (!rest || dist(p, h) > 150) { p.play = null; p.restT = 0; to = d > 16 ? f : null; sp = Math.min(sp * 1.15, 40 + d * 3.2) }
       else {
         p.restT = (p.restT || 0) + dt; p.idle -= dt
-        if (w.sunny && p.restT > 1.2) { if (!p.nap) { p.nap = 1; line(p, 'sun'); bond(p, 0.6) } to = dist(p, h) > 42 ? h : null; sp = 60; if (!to) { p.mood = 'schlaf'; p.moodT = 0.3 } }
+        if (w.sunny && p.restT > 1.2) { if (!p.nap) { p.nap = 1; wish('sonne', 1, p); line(p, 'sun'); bond(p, 0.6) } to = dist(p, h) > 42 ? h : null; sp = 60; if (!to) { p.mood = 'schlaf'; p.moodT = 0.3 } }
         else if (p.idle <= 0) { p.idle = 7 + R() * 12; const e = w.prey.filter(e => dist(e, h) < 190 && !PREY[e.kind].rare && e.kind !== 'gold')[0]; if (e && R() < 0.6) p.play = { e }; else if (R() < 0.4) line(p, 'idle'); else p.play = { x: h.x + (R() - 0.5) * 170, y: h.y + (R() - 0.5) * 170, t: 2.5 } }
-        else if (p.play) { const q = p.play, T = q.e || q; if (q.e?.dead || (q.t && (q.t -= dt) < 0)) p.play = null; else { to = T; sp = q.e ? 210 : 70; if (q.e && dist(q.e, p) < 20) { p.bite = 1; const fav = q.e.kind === c.fav; W.hitPrey(q.e, 9, p); p.play = null; if (fav) { say(p, tr('Mmh, mein Lieblingsessen!')); sparks(p, 3); bond(p, 1) } } } }
+        else if (p.play) { const q = p.play, T = q.e || q; if (q.e?.dead || (q.t && (q.t -= dt) < 0)) p.play = null; else { to = T; sp = q.e ? 210 : 70; if (q.e && dist(q.e, p) < 20) { p.bite = 1; const fav = q.e.kind === c.fav; W.hitPrey(q.e, 9, p); p.play = null; if (fav) { wish('fav', 1, p); say(p, tr('Mmh, mein Lieblingsessen!')); sparks(p, 3); bond(p, 1) } } } }
+        else if (dist(p, h) > 62) { to = f; sp = 95 } // aufschliessen, sonst steht jemand ausser Hörweite
       }
       if (!w.sunny) p.nap = 0
     }
@@ -119,8 +120,52 @@ export function update(dt) {
   })
 }
 // In Ruhe neben der Heldin: ansprechbar
-export function talkable() { const h = w.hero; return h.v < 12 && !w.foes.some(e => !['roam', 'back'].includes(e.st) && dist(e, h) < 420) ? list.find(p => !p.down && dist(p, h) < 66 && (p.restT || 0) > 0.8) : null }
-export function talk(p) { const c = p.l.c, now = Date.now(), T = TALK[role(p)].filter(t => Math.min(4, t[1]) <= c.bond), fresh = now - (c.talk || 0) > 4 * 60e3, n = c.tn || 0; p.mood = 'froh'; p.moodT = 4; sparks(p, fresh ? 6 : 2); if (fresh) { c.talk = now; c.tn = n + 1; bond(p, 4) } return { txt: T[n % T.length][0], fresh } }
+const calm = () => w.hero.v < 12 && !w.foes.some(e => !e.dead && !['roam', 'back'].includes(e.st) && dist(e, w.hero) < 420)
+// Reihum: bei jedem Stehenbleiben und nach jedem Gespräch ist der Nächste dran (gemerkt auch übers Neuladen hinaus).
+// Er bekommt kurz Zeit aufzuschliessen, sonst springt jemand anderes ein.
+let offer = null
+export function talkable() {
+  if (w.hero.v > 30) offer = null
+  if (!calm()) return null
+  const da = p => !p.down && dist(p, w.hero) < 95 && (p.restT || 0) > 0.8
+  if (offer && list.includes(offer) && da(offer)) return offer
+  const L = list.filter(p => !p.down); if (!L.length) return null
+  const k = L.findIndex(p => p.id === G.S.seen.redet), next = L[(k + 1) % L.length]
+  if (!da(next) && (next.restT || 0) < 3.5) return null
+  offer = da(next) ? next : L.find(da) || null; if (offer) G.S.seen.redet = offer.id
+  return offer
+}
+// Direkt angetippt
+export function tapped(x, y) { return calm() ? list.filter(p => !p.down && dist(p, w.hero) < 150 && Math.hypot(p.x - x, p.y - y) < 32).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0] || null : null }
+// Kleine Geschichten: mit jeder Stufe erfährt man etwas mehr (Eigenheit, Geheimnis, Wunsch, Beiname)
+const EIGEN = [tr('Ich sammle Kiesel, die aussehen wie Brot. Bisher sind es elf. Einer war Brot.'), tr('Vor dem Einschlafen zähle ich immer meine Zehen. Es beruhigt mich, wenn alle da sind.'), tr('Ich rede manchmal mit Schnecken. Sie hören so schön langsam zu.'), tr('Ich laufe nie über Fugen. Frag nicht. Es ist einfach besser so.'), tr('Wenn ich nervös bin, summe ich. Falls du also nachts etwas summen hörst: alles gut.'), tr('Ich gebe allen Käfern Namen, bevor ich sie fresse. Das gehört sich so.')]
+const GEHEIM = [tr('Ich habe Angst vor dem Dunkeln. Sag es niemandem. Bei dir ist es nicht so schlimm.'), tr('Ich kann eigentlich nicht klettern. Ich falle nur sehr geschickt nach oben.'), tr('Als Ei wäre ich fast von der Mauer gerollt. Seither mag ich keine Kanten.'), tr('Ich habe einmal gelogen und gesagt, ich hätte einen Reiher verjagt. Es war ein Blatt.'), tr('Manchmal träume ich, dass alle weg sind. Dann stehe ich auf und schaue nach. Ihr seid immer da.'), tr('Den fehlenden Glitzer vom letzten Sommer habe ich genommen. Er war so schön. Ich lege ihn zurück.')]
+const WUNSCH = { fav: [6, l => tr('Darf ich mir etwas wünschen? Ich möchte einmal so richtig satt werden: 6 × {0}, selbst gefangen.', PREY[l.c.fav].name), l => tr('selbst gefangen: {0}', PREY[l.c.fav].name)], sonne: [3, () => tr('Ich wünsche mir etwas Kleines: dreimal mit dir auf einem warmen Stein liegen. Einfach so.'), () => tr('zusammen auf einem Sonnenfleck ausruhen')], sieg: [8, () => tr('Ich möchte wissen, was in mir steckt. Lass uns acht Gegner zusammen besiegen, ja?'), () => tr('zusammen Gegner besiegen')], bau: [2, () => tr('Alle reden vom tiefen Bau. Ich möchte ihn sehen. Zwei Mal bis in den vierten Raum, das wäre etwas!'), () => tr('zusammen drei Räume im Bau schaffen')] }
+const DANK = [tr('Das war genau das, was ich mir gewünscht habe. Danke, dass du es dir gemerkt hast.'), tr('Ich dachte, du hättest es vergessen. Hast du nicht. Das vergesse ich dir nie.'), tr('Erledigt! Und weisst du was? Mit dir war es schöner als in meinem Kopf.')]
+const NICK = { kaempfer: [tr('Donnerzahn'), tr('Mauerfels')], heiler: [tr('Sanftpfote'), tr('Moosherz')], schelm: [tr('Windbeutel'), tr('Tausendwitz')], spuerer: [tr('Feinnase'), tr('Spurenauge')] }
+const FREUND = {
+  fips: [tr('Mein Topf hat eine Delle. Das ist seine Schokoladenseite.'), tr('Ich zähle bis drei, dann renne ich los. Eins … zwei … ich zähle nochmals.'), tr('Weisst du, was mutiger ist als ich? Alles. Aber ich hole auf.')],
+  borka: [tr('Früher war alles schwerer. Vor allem die Steine.'), tr('Iss etwas. Wer kämpft, isst zuerst.'), tr('Ohne Schwanz kippt man leichter um. Man steht aber auch schneller wieder auf.')],
+  nessel: [tr('Brennnesseln tun nur denen weh, die sie falsch anfassen.'), tr('Streck die Zunge raus. Gut. Und jetzt trink etwas.'), tr('Ich mag die Stille nach einem Kampf. Wenn alle noch atmen.')],
+  rauk: [tr('Der Schal ist von Miro. Er kratzt fürchterlich. Ich nehme ihn nie ab.'), tr('Du läufst zu laut. Und zu gerade. Aber du kommst an.'), tr('Falls dir ein Stück Glitzer fehlt: Ich war es nicht. Diesmal.')],
+}
+export const wishText = l => { const q = l.c?.w; return q && !q.done ? `${WUNSCH[q.k][2](l)} (${Math.min(q.have, WUNSCH[q.k][0])}/${WUNSCH[q.k][0]})` : '' }
+export function wish(k, n, who) { for (const p of list) { const q = p.l.c?.w; if (!n || !q || q.done || q.k !== k || (who && who !== p)) continue; q.have += n; if (q.have === WUNSCH[k][0]) { W.on.toast(tr('Der Wunsch von {0} ist erfüllt! Redet miteinander.', G.nameOf(p.l)), 'good'); sparks(p, 6) } } }
+function moment(p) {
+  const l = p.l, c = l.c, v = G.palLv(l), m = c.m || 0; if (l.fix) return null
+  if (m === 0 && v >= 2) { c.m = 1; return { txt: EIGEN[l.seed % 6] } }
+  if (m === 1 && v >= 3) { c.m = 2; return { txt: GEHEIM[(l.seed >> 3) % 6] } }
+  if (m === 2 && v >= 4) { c.m = 3; const k = Object.keys(WUNSCH).filter(k => k !== 'bau' || G.S.bau.runs)[(l.seed >> 2) % (G.S.bau.runs ? 4 : 3)]; c.w = { k, have: 0 }; return { txt: WUNSCH[k][1](l), wish: 1 } }
+  if (m === 3 && c.w && !c.w.done && c.w.have >= WUNSCH[c.w.k][0]) { c.w.done = 1; c.m = 4; G.S.scales += 3; bond(p, 20); G.diary(l, tr('Mein Wunsch ist in Erfüllung gegangen.')); return { txt: DANK[l.seed % 3], gift: 3 } }
+  if (m === 4 && v >= 5) { c.m = 5; c.nick = NICK[role(p)][l.seed % 2]; G.diary(l, tr('Alle nennen mich jetzt {0}.', c.nick)); return { txt: tr('Hast du gehört, wie mich die anderen nennen? {0}! Das kommt von dir, oder? Ich behalte es.', c.nick), nick: 1 } }
+  return null
+}
+export const hasMoment = l => { const c = l.c, v = l.c ? G.palLv(l) : 0, m = c?.m || 0; return !l.fix && !!c && ((m < 3 && v >= m + 2) || (m === 3 && c.w && !c.w.done && c.w.have >= WUNSCH[c.w.k][0]) || (m === 4 && v >= 5)) }
+export function talk(p) {
+  offer = null; G.S.seen.redet = p.id; const c = p.l.c, now = Date.now(), n = c.tn || 0, fresh = now - (c.talk || 0) > 4 * 60e3; p.mood = 'froh'; p.moodT = 4; sparks(p, fresh ? 6 : 2)
+  const q = moment(p); if (q) return { ...q, special: 1 }
+  const T = p.l.fix ? FREUND[p.l.fix].map(t => [t, 0]) : TALK[role(p)].filter(t => Math.min(4, t[1]) <= c.bond); if (fresh) { c.talk = now; c.tn = n + 1; bond(p, 4) } return { txt: T[n % T.length][0], fresh }
+}
 
 // ---------- Zeichnen ----------
 export function bubble(c, x, y, txt) {
@@ -131,8 +176,8 @@ export function bubble(c, x, y, txt) {
 export function draw(c, vis) {
   const L = w.resc ? [...list, w.resc.p] : list
   for (const p of L) { if (!vis(p, 60)) continue
-    if (p.down) { c.save(); c.globalAlpha = 0.72; p.mood = 'ko'; p.draw(c); c.restore(); c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = 7; c.beginPath(); c.arc(p.x, p.y, 25, 0, TAU); c.stroke(); c.strokeStyle = '#9be37e'; c.lineWidth = 5; c.beginPath(); c.arc(p.x, p.y, 25, -1.57, -1.57 + TAU * p.down); c.stroke() }
-    else if (p.z) { c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(p.x, p.y + 6, 16, 8, 0, 0, TAU); c.fill(); c.save(); c.translate(0, -p.z); p.draw(c, { noShadow: 1 }); c.restore() } else p.draw(c) }
+    if (p.down) { c.save(); c.globalAlpha = 0.72; p.mood = 'ko'; p.draw(c, p.o || {}); c.restore(); c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = 7; c.beginPath(); c.arc(p.x, p.y, 25, 0, TAU); c.stroke(); c.strokeStyle = '#9be37e'; c.lineWidth = 5; c.beginPath(); c.arc(p.x, p.y, 25, -1.57, -1.57 + TAU * p.down); c.stroke() }
+    else if (p.z) { c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(p.x, p.y + 6, 16, 8, 0, 0, TAU); c.fill(); c.save(); c.translate(0, -p.z); p.draw(c, { ...p.o, noShadow: 1 }); c.restore() } else p.draw(c, p.o || {}) }
 }
 export function drawOver(c, vis) {
   for (const p of w.resc ? [...list, w.resc.p] : list) { if (!vis(p, 60)) continue

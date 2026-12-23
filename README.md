@@ -6,7 +6,8 @@ Ein Rollenspiel mit Eidechsen fürs Handy: jagen, Sonne tanken, Gegner besiegen,
 
 - Deutsch und Englisch (King of the Wall)
 - Läuft im Browser, ohne Anmeldung und ohne Installation
-- Spielstände liegen nur im Browser. Umziehen: Album → Optionen → Code kopieren
+- Version 3: der tiefe Bau, Funde mit legendären Kräften, vier Freunde mit eigener Geschichte
+- Spielstände liegen nur im Browser. Umziehen: im Menü Zahnrad → Code kopieren
 - Gebaut mit Vite und Canvas 2D, ohne Spiel-Framework
 
 ## Entwickeln

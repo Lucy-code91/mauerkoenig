@@ -1,0 +1,12 @@
+// Freund treffen, wenn das Volk und beide Begleiterplätze voll sind
+const run = require('./lib.cjs')
+const go = (loc, wahl) => run(async p => { const w = t => p.waitForTimeout(t), s = n => p.screenshot({ path: `/tmp/v3/m/g${n}${loc}.png` }), who = () => p.evaluate(() => JSON.stringify({ party: P.list.map(q => q.l.name), freunde: G.S.frd.map(l => l.name), volk: G.S.liz.length, daheim: W.w.pals.filter(q => G.friend('fips')?.id === q.id).length }))
+  await p.goto(run.U + '?slot=1'); await w(2500); await run.voll(p); await p.evaluate(() => { G.S.seen.bau = 1; U.ui.modal = false; document.querySelector('#modal').hidden = true; while (G.S.liz.length < 40) { const l = G.makeLiz(5, 'jaeger'); if (!G.S.liz.includes(l)) G.S.liz.push(l) } G.derive(); B.start(1) }); await w(1500); console.log(loc, await who())
+  await p.evaluate(() => St.play('f1')); await w(500); await p.locator('[data-sz=skip]').tap(); await w(600); await s(1)
+  if (wahl) { await p.locator('[data-act=tausch]').first().tap() } else await p.locator('#card [data-act=ok]').tap(); await w(600); console.log(wahl ? 'getauscht im Bau' : 'heimgeschickt', await who(), 'Fenster zu', await p.evaluate(() => !U.ui.modal && !!W.w.bau))
+  await p.evaluate(() => { B.end(0) }); await w(1200); await p.evaluate(() => { U.ui.modalAt = -999; document.querySelector('#card [data-act=ok]')?.click(); W.load(0) }); await w(800); await p.evaluate(() => { while (U.ui.modal) { U.ui.modalAt = -999; document.querySelector('#card [data-act=ok]').click() } }); console.log('zuhause', await who())
+  await p.locator('#nav [data-tab=volk]').tap(); await w(400); const y = await p.evaluate(() => { const e = document.querySelector('.fh') || document.querySelector('.lz'); e?.scrollIntoView(); return !!e }); await w(300); await s(2)
+  await p.locator('.lz [data-act=join]').first().tap(); await w(500); await s(3); await p.locator('[data-act=tausch]').last().tap(); await w(600); console.log('im Menü getauscht', await who()); await p.locator('[data-sub=nest]').tap(); await w(400); await s(4); await p.locator('[data-act=freund]').first().tap(); await w(300); console.log('Reiter', await p.locator('#subtabs .on').innerText())
+  console.log('Stärke Freund/Volk', await p.evaluate(() => [G.compBite(G.friend('fips')), G.compBite(G.S.liz.find(l => l.r === 5))].map(x => x.toFixed(2)).join(' / ')))
+}, { locale: loc, ...(loc === 'en-GB' ? { viewport: { width: 360, height: 640 } } : {}) })
+go('de-CH', 0).then(() => go('en-GB', 1))

@@ -8,7 +8,10 @@ import * as Art from './art.js'
 import * as W from './world.js'
 import { w } from './world.js'
 import { sfx } from './audio.js'
+import { glow } from './farbe.js'
 import * as Party from './party.js'
+import * as Bau from './bau.js'
+import * as Story from './story.js'
 const R = Math.random, dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), DAY = 20 * 3600e3
 
 
@@ -46,7 +49,7 @@ export function target() {
 }
 // Pfeil für das laufende Ziel
 export function goalTarget() {
-  const g = GOALS[G.S.goal], h = w.hero; if (!g || G.S.stats[g.stat] >= g.n || w.ring) return null
+  const g = GOALS[G.S.goal], h = w.hero; if (!g || G.S.stats[g.stat] >= g.n || w.ring || w.bau) return null
   const foe = f => w.foes.filter(e => !e.dead && f(e)).sort((a, b) => dist(a, h) - dist(b, h))[0]
   if (g.stat === 'rescued') return Party.rescueSpot()
   if (g.stat === 'foes') return foe(e => !e.elite && e.L <= G.S.lvl + 3)
@@ -101,6 +104,7 @@ let fogT = 0, viewT = 0
 export function update(dt) {
   const h = w.hero, c = W.here(), i = c.i
   if (c.ring) { w.near = null; return }
+  if (c.bau) { w.near = Bau.near(); if (w.near && w.goal?.use === w.near.k) { w.goal = null; W.on.use() } return }
   if (c.cave1) { if (cave) updCave(dt); near(c); return }
   if ((fogT -= dt) < 0) { fogT = 0.25; setFog(i, (x, y) => Math.hypot(c.ox + (x + 0.5) * Land.CW / FX - h.x, c.oy + (y + 0.5) * Land.CH / FY - h.y) < 235); checkDone(i) }
   const s = secrets(i)
@@ -120,6 +124,8 @@ function near(c) {
     else if (dist(c.nest, h) < 62) n = G.S.nests[i] ? { k: 'nest', label: tr('Tunnel und Karte') } : { k: 'found', arg: i, label: tr('Nest gründen'), cur: 'glitter', cost: G.nestCost(i) }
     else if (i === 0 && G.S.stats.foes >= 1 && Math.hypot(c.nest.x + Land.HOME.ring[0] - h.x, c.nest.y + Land.HOME.ring[1] - h.y) < 74) n = { k: 'ring', label: tr('Kampfring betreten'), sub: G.S.stats.ring ? `${tr('Dein Rekord: Runde {0}', G.S.stats.ring)}` : tr('Runde um Runde stärkere Gegner') }
     else if (i === 0 && Math.hypot(c.nest.x + Land.HOME.board[0] - h.x, c.nest.y + Land.HOME.board[1] - h.y) < 62) n = { k: 'board', label: tr('Steckbriefe ansehen'), sub: tr('Alles über deine Gegner') }
+    else if (i === 0 && Bau.open() && dist(Bau.entrance(), h) < 74) n = { k: 'bau', label: tr('In den tiefen Bau'), sub: G.S.bau.best ? tr('Dein Rekord: Tiefe {0}', G.S.bau.best) : tr('Räume voller Gegner und Beute') }
+    if (!n || n.k === 'ring' || n.k === 'pal') n = Story.near() || n
     if (!n) { const p = Party.talkable(); if (p) n = { k: 'pal', arg: p.id, label: `${tr('Mit {0} reden', p.l.name)}` } }
   }
   w.near = n
@@ -128,7 +134,7 @@ function near(c) {
 }
 // Dinge, die man direkt antippen kann
 export function things() {
-  const c = W.here(), o = []; if (c.cave1) return o
+  const c = W.here(), o = c.bau || !c.cave1 ? Story.things() : []; if (c.cave1) return o; if (c.i === 0 && Bau.open()) { const e = Bau.entrance(); o.push({ k: 'bau', x: e.x, y: e.y, r: 52, top: e.y - 50 }) }
   if (c.npc) o.push({ k: 'npc', x: c.npc.x, y: c.npc.y - 8, r: 52, top: c.npc.y - 86 }); if (c.cave) o.push({ k: 'cave', x: c.cave.x, y: c.cave.y, r: 50, top: c.cave.y - 48 })
   if (c.i === 0) for (const [k, y] of [['ring', 76], ['board', 46]]) o.push({ k, x: c.nest.x + Land.HOME[k][0], y: c.nest.y + Land.HOME[k][1], r: 50, top: c.nest.y + Land.HOME[k][1] - y })
   return o
@@ -143,16 +149,18 @@ export function drawHint(c) {
 }
 
 // ---------- Zeichnen ----------
-export function lights() { const c = W.here(), o = []; if (c.cave1) { o.push({ ...c.nest, r: 150 }, { ...c.chest, r: cave?.ready ? 150 : 80 }); for (const k of c.crystals) o.push({ ...k, r: 85 }); for (const s of c.stones) o.push({ ...s, r: s.lit > 0 ? 120 : 65 }) } else { if (c.npc) o.push({ ...c.npc, r: 100 }); if (c.i === G.S.max && Land.dirTo(c.i, c.i + 1) >= 0) o.push({ ...Land.guardPos(c.i), r: 170 }); for (const p of pickups(c.i)) o.push({ ...p, r: 60 }) } return o }
+export function lights() { const c = W.here(), o = []; if (c.bau) return Bau.lights(); if (c.cave1) { o.push({ ...c.nest, r: 150 }, { ...c.chest, r: cave?.ready ? 150 : 80 }); for (const k of c.crystals) o.push({ ...k, r: 85 }); for (const s of c.stones) o.push({ ...s, r: s.lit > 0 ? 120 : 65 }) } else { if (c.npc) o.push({ ...c.npc, r: 100 }); if (c.i === G.S.max && Land.dirTo(c.i, c.i + 1) >= 0) o.push({ ...Land.guardPos(c.i), r: 170 }); for (const p of pickups(c.i)) o.push({ ...p, r: 60 }) } return o }
 export function drawUnder(c, vis) {
   const t = w.t
   for (const k of w.act) {
+    if (k.bau) { Bau.drawUnder(c); continue }
     if (k.cave1) { for (const s of k.stones) V.runeStone(c, s, t); V.chest(c, k.chest, cave?.open, !cave?.ready, t); for (const s of k.crystals) V.crystal(c, s, t); continue }
     const s = secrets(k.i)
     if (vis(k.nest, 200)) V.nestDeco(c, k.nest, k.i ? G.S.nests[k.i] || 0 : 1 + Math.min(5, Math.floor(Object.values(G.S.build).reduce((a, b) => a + b, 0) / 3)), t, k.i === 0)
     if (k.lair && vis(k.lair, 130)) V.lair(c, k.lair, G.S.tro[k.i], G.champReady(k.i), t)
     if (k.i === 0 && vis(k.nest, 420)) { const H = Land.HOME, n = k.nest; V.ringFloor(c, n.x + H.ring[0], n.y + H.ring[1], G.S.stats.ring); V.eggNest(c, n.x + H.eggs[0], n.y + H.eggs[1]); if (G.S.eggs.length) V.eggs(c, G.S.eggs, n.x + H.eggs[0], n.y + H.eggs[1], t, RARITY.map(r => r.color)); V.hoard(c, n.x + H.gems[0], n.y + H.gems[1], G.bl('lager'), n.x + H.food[0], n.y + H.food[1], G.bl('vorrat')) }
     if (k.cave && vis(k.cave, 90)) V.caveMouth(c, k.cave, t)
+    if (k.i === 0 && Bau.open()) { const e = Bau.entrance(); if (vis(e, 120)) { glow(c, e.x, e.y + 6, 95, '#ff9a4a', 0.4 + Math.sin(t * 2) * 0.12, 1); V.caveMouth(c, e, t) } }
     for (const d of k.digs) if (!s.includes(d.id) && vis(d, 40)) { V.digSpot(c, d, t); if (d.p > 0) { c.strokeStyle = '#fff'; c.lineWidth = 4; c.beginPath(); c.arc(d.x, d.y, 27, -1.57, -1.57 + 6.283 * d.p); c.stroke() } }
     for (const p of pickups(k.i)) if (vis(p, 40)) { const g = c.createRadialGradient(p.x, p.y, 2, p.x, p.y, 30); g.addColorStop(0, 'rgba(255,240,170,.8)'); g.addColorStop(1, 'rgba(255,240,170,0)'); c.fillStyle = g; c.fillRect(p.x - 30, p.y - 30, 60, 60); c.font = '25px sans-serif'; c.textAlign = 'center'; c.fillStyle = '#000'; c.fillText(p.icon, p.x, p.y + 9 + Math.sin(t * 3 + p.k) * 3) }
   }

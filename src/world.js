@@ -6,12 +6,19 @@ import * as Land from './land.js'
 import { wide } from './pc.js'
 import * as V from './village.js'
 import * as X from './explore.js'
-import { Liz, HERO, look, wearing } from './lizard.js'
+import { Liz, HERO, look, lookOf, extra, wearing } from './lizard.js'
 import * as Art from './art.js'
 import { sfx } from './audio.js'
 import * as Foes from './foes.js'
 import * as Party from './party.js'
 import * as Fx from './fx.js'
+import * as Macht from './macht.js'
+import * as Beute from './beute.js'
+import * as Bau from './bau.js'
+import * as Story from './story.js'
+import * as Deko from './deko.js'
+import { ground as paintGround } from './gelaende.js'
+import { glow, schatten } from './farbe.js'
 import { DAY, NIGHT, setDay } from './light.js'
 const TAU = Math.PI * 2, R = Math.random, { M, CW, CH } = Land
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -19,16 +26,13 @@ const ARENA = { x: 0, y: 0, rx: 186, ry: 245 }
 const DRAGON = { base: '#e0643c', dark: '#5a1531', throat: '#ffb84a', pat: 0, eye: '#ffd34a', glow: '#ffb03c' }
 
 export const w = { hero: null, heat: 60, tails: 1, hp: 60, calm: 9, poison: 0, web: 0, stop: 0, inv: 0, boost: 0, combo: 0, comboT: 0, sun: 0, tarn: 0, ruf: 0, cd: {}, t: 0, day: 60, look: 0, drag: 0, dk: 0, act: [], spots: [], cam: { x: 650, y: 850 }, joy: null, goal: null, fight: null, prey: [], floats: [], parts: [], drops: [], haz: [], enemies: [], foes: [], shots: [], rain: [], waves: [], slashes: [], pals: [], hidden: false, shake: 0, flash: 0, wind: { x: 0, y: 0, t: 6, on: 0 } }
-export const on = { toast() {}, win() {}, lose() {}, level() {}, find() {}, enter() {}, modal() {}, near() {}, champ() {}, rescued() {}, ringEnd() {} }
+export const on = { toast() {}, win() {}, lose() {}, level() {}, find() {}, enter() {}, modal() {}, near() {}, champ() {}, rescued() {}, ringEnd() {}, bauEnd() {}, scene() {}, use() {} }
 let A, L, cur
 export const here = () => cur
 
 // ---------- Gebiete laden: das Gelände zeichnet ein Hintergrund-Prozess ----------
-const chunks = new Map(), drawing = new Set()
-let worker = null
-const drawHere = c => setTimeout(() => { drawing.delete(c.i); if (!c.bmp) c.bmp = Art.makeGround(c) }, 0)
-try { if (typeof OffscreenCanvas !== 'undefined') { worker = new Worker(new URL('./ground.worker.js', import.meta.url), { type: 'module' }); worker.onmessage = e => { drawing.delete(e.data.i); const c = chunks.get(e.data.i); if (c && !c.bmp) c.bmp = e.data.b; else e.data.b.close() }; worker.onerror = () => { worker = null; for (const i of drawing) drawHere(chunks.get(i)) } } } catch { worker = null }
-function ground(c) { if (c.bmp || drawing.has(c.i)) return; drawing.add(c.i); worker ? worker.postMessage(c.i) : drawHere(c) }
+const chunks = new Map()
+function ground(c) { if (!c.bmp) paintGround(c.i, b => { const k = chunks.get(c.i); if (k && !k.bmp) { k.bmp = b; k.fade = 0 } else b.close?.() }) }
 export function chunk(i) { let c = chunks.get(i); if (!c) chunks.set(i, c = { ...Land.layout(i), A: area(i), bmp: null, live: 0, sunT: 38 }); return c }
 const rectDist = (c, p) => Math.hypot(Math.max(c.ox - p.x, 0, p.x - c.ox - c.w), Math.max(c.oy - p.y, 0, p.y - c.oy - c.h))
 const inC = (c, p, m = 60) => { p.x = clamp(p.x, c.ox + m, c.ox + c.w - m); p.y = clamp(p.y, c.oy + m, c.oy + c.h - m); return p }
@@ -46,6 +50,7 @@ function setArea(c) { G.S.area = c.i; cur = c; A = c.cave1 ? { ...area(c.i), fea
 export function load(i, at, cave) {
   for (const c of chunks.values()) c.live = 0
   Object.assign(w, { prey: [], drops: [], haz: [], enemies: [], foes: [], shots: [], rain: [], waves: [], slashes: [], resc: null, poison: 0, web: 0, spots: [], fight: null, tailDrop: null, combo: 0, eventT: 45 + R() * 30, inv: 1.2, wipe: 1, look: 0, wind: { ...w.wind, k: 0, on: 0, t: 5 } })
+  Beute.sweep(); Macht.clear(); if (!cave?.bau) w.bau = null
   const c = cave || chunk(i), p = at || { x: c.nest.x, y: c.nest.y + 70 }
   if (!w.hero) w.hero = new Liz(p.x, p.y, 1, HERO, 1.2); else w.hero.teleport(p.x, p.y)
   w.cam.x = p.x; w.cam.y = p.y; w.vx = w.vy = 0; w.joy = null; setArea(c); Party.gather()
@@ -69,12 +74,12 @@ export const isNight = () => w.day > NIGHT
 export function syncPals() {
   Party.sync()
   const S = G.S, home = cur.i === 0 && !cur.cave1, crowd = w.fight || w.ruf > 0, lv = S.nests[cur.i] || 0, out = new Set(S.trips.flatMap(t => t.team))
-  let list = [...S.liz].sort((a, b) => b.r - a.r).filter(l => !out.has(l.id) && !S.party.includes(l.id)); const n = cur.ring ? 14 : crowd ? 9 : home ? 14 : cur.cave1 || !lv ? 0 : Math.min(9, 1 + lv * 2)
+  let list = [...S.liz, ...S.frd].sort((a, b) => !!b.fix - !!a.fix || b.r - a.r).filter(l => !out.has(l.id) && !S.party.includes(l.id)); const n = cur.ring ? 14 : cur.bau && w.ruf <= 0 ? 0 : crowd ? 9 : home ? 14 : cur.cave1 || !lv ? 0 : Math.min(9, 1 + lv * 2)
   if (!home && !crowd && list.length) { const k = cur.i * 3 % list.length; list = list.slice(k).concat(list.slice(0, k)) }
   const O = crowd ? w.hero : cur.nest, old = w.pals
   w.pals = list.slice(0, n).map(l => {
     let z = old.find(p => p.id === l.id && !p.leave); const a = R() * TAU, d = 50 + R() * 80, x = O.x + Math.cos(a) * d, y = O.y + 30 + Math.sin(a) * d
-    if (!z || z.r !== l.r) { z = new Liz(x, y, 0.62 + l.r * 0.035, look(l.r, l.seed), a); z.id = l.id; z.r = l.r; z.todo = [] } else if (dist(z, O) > 900) { z.teleport(x, y); z.todo = [] }
+    if (!z || z.r !== l.r) { z = new Liz(x, y, 0.62 + l.r * 0.035, lookOf(l), a); z.o = extra(l); if (l.tail !== undefined) z.tail = l.tail; z.id = l.id; z.r = l.r; z.todo = [] } else if (dist(z, O) > 900) { z.teleport(x, y); z.todo = [] }
     z.job = l.job; z.tt = R() * 3; if (cur.ring) { const i = list.indexOf(l), q = i * 0.62 - 2.6; z.teleport(cur.ox + 280 + Math.cos(q) * 268, cur.oy + 350 + Math.sin(q) * 335); z.a = q + Math.PI; z.fan = 1 } else z.fan = 0; return z
   })
   // Späher auf dem Weg zur Expedition sieht man noch davonziehen
@@ -87,22 +92,22 @@ export const vibrate = n => { try { navigator.vibrate?.(n) } catch {} }
 
 // ---------- Fähigkeiten ----------
 export const cooldown = (id, lv) => ({ drache: 75, sprint: 5 - lv * 0.4, zunge: 9 - lv * 0.8, tarn: 28 - lv * 2, wirbel: 11 - lv, ruf: 50 - lv * 4 })[id]
-export const rufTime = lv => 7 + lv * 2, tarnTime = lv => 4 + lv, lashReach = lv => 125 + lv * 18
+export const rufTime = lv => 7 + lv * 2, tarnTime = lv => 4 + lv, lashReach = lv => (125 + lv * 18) * (G.dir('zunge') === 'peitsche' ? 1.45 : 1)
 export function cast(id) {
   const lv = id === 'drache' ? +(G.runes() >= 7) : G.sk(id); if (!lv || w.cd[id] > 0) return false
   const h = w.hero
-  if (id === 'sprint') { w.dash = 0.24 + lv * 0.03; w.dashA = w.joy?.m > 0.1 ? Math.atan2(w.joy.y, w.joy.x) : h.a; w.inv = Math.max(w.inv, w.dash + 0.15); sfx('dash'); burst(h.x, h.y, '#fff7cf', 8) }
+  if (id === 'sprint') { w.dash = (0.24 + lv * 0.03) * (G.dir('sprint') === 'weit' ? 1.45 : 1); w.dashA = w.joy?.m > 0.1 ? Math.atan2(w.joy.y, w.joy.x) : h.a; w.inv = Math.max(w.inv, w.dash + 0.15); sfx('dash'); burst(h.x, h.y, '#fff7cf', 8) }
   if (id === 'zunge') {
     const r = lashReach(lv); w.lash = { t: 0.28, r, a: h.a }; sfx('dash')
-    for (const e of [...w.prey]) { const d = dist(e, h), da = Math.atan2(e.y - h.y, e.x - h.x) - h.a; if (d < r && Math.cos(da) > 0.5) hitPrey(e, 2 + lv) }
-    for (const e of w.foes) { const d = dist(e, h), da = Math.atan2(e.y - h.y, e.x - h.x) - h.a; if (!e.dead && d < r + e.r && Math.cos(da) > 0.4) Foes.hit(e, heroBite() * (1.2 + lv * 0.45), h, { sure: 1 }) }
+    for (const e of [...w.prey]) { const d = dist(e, h), da = Math.atan2(e.y - h.y, e.x - h.x) - h.a; if (d < r && Math.cos(da) > 0.5) { hitPrey(e, 2 + lv); if (G.leg('frosch') && !e.dead) Macht.pull(e, 22) } }
+    for (const e of w.foes) { const d = dist(e, h), da = Math.atan2(e.y - h.y, e.x - h.x) - h.a; if (!e.dead && d < r + e.r && Math.cos(da) > 0.4) { Foes.hit(e, heroBite() * (1.2 + lv * 0.45), h, { sure: 1 }); if (G.dir('zunge') === 'gift') Macht.poison(e, lv); if (G.leg('frosch')) { Macht.pull(e, 34 + e.r); Foes.stun(e, 0.7) } } }
     if (w.fight && dist(h, { x: w.fight.x, y: w.fight.y + 60 }) < r) hitBoss(1 + lv * 0.4)
   }
-  if (id === 'wirbel') { const r = 92 + lv * 5; w.spin = 0.34; w.inv = Math.max(w.inv, 0.4); w.waves.push({ x: h.x, y: h.y, r: 14, to: r, t: 0, col: '#ffe27a' }); sfx('slam'); w.shake = 6; dust(h.x, h.y, 12); for (const e of w.foes) if (!e.dead && dist(e, h) < r + e.r) { Foes.hit(e, heroBite() * (0.9 + lv * 0.35), h, { sure: 1 }); if (e.st === 'wind' || e.st === 'fight') Foes.stun(e, 0.9 + lv * 0.12) } for (const e of [...w.prey]) if (dist(e, h) < r) hitPrey(e, 1.5); if (w.fight && dist(h, { x: w.fight.x, y: w.fight.y + 60 }) < r) hitBoss(1.2 + lv * 0.4) }
+  if (id === 'wirbel') { const beben = G.dir('wirbel') === 'beben', r = (92 + lv * 5) * (beben ? 1.5 : 1); w.spin = 0.34; if (G.dir('wirbel') === 'wind') { w.whirl = 1.8; w.whT = 0.3 } if (G.leg('klette')) for (const e of w.foes) if (!e.dead && dist(e, h) < r + 90) Macht.pull(e, 40 + e.r); w.inv = Math.max(w.inv, 0.4); w.waves.push({ x: h.x, y: h.y, r: 14, to: r, t: 0, col: '#ffe27a' }); sfx('slam'); w.shake = 6; dust(h.x, h.y, 12); for (const e of w.foes) if (!e.dead && dist(e, h) < r + e.r) { Foes.hit(e, heroBite() * (0.9 + lv * 0.35), h, { sure: 1 }); if (beben || e.st === 'wind' || e.st === 'fight') Foes.stun(e, 0.9 + lv * 0.12 + (beben ? 1 : 0)) } for (const e of [...w.prey]) if (dist(e, h) < r) hitPrey(e, 1.5); if (w.fight && dist(h, { x: w.fight.x, y: w.fight.y + 60 }) < r) hitBoss(1.2 + lv * 0.4) }
   if (id === 'drache') { w.drag = 14; w.shake = 10; sfx('win'); burst(h.x, h.y, '#ff8a2a', 40, 260); float(h.x, h.y - 40, tr('Drachengestalt!'), '#ffb03c', 1) }
   if (id === 'tarn') { w.tarn = tarnTime(lv); sfx('sun') }
-  if (id === 'ruf') { w.ruf = rufTime(lv); sfx('call'); syncPals(); for (const [i, p] of w.pals.entries()) p.teleport(h.x + Math.cos(i * 0.7) * 60, h.y + Math.sin(i * 0.7) * 60) }
-  const cdr = cooldown(id, lv)
+  if (id === 'ruf') { w.ruf = rufTime(lv); sfx('call'); if (G.dir('ruf') === 'schutz') heal(0.25); syncPals(); for (const [i, p] of w.pals.entries()) p.teleport(h.x + Math.cos(i * 0.7) * 60, h.y + Math.sin(i * 0.7) * 60) }
+  const cdr = cooldown(id, lv) * (id === 'drache' ? 1 : G.D.cd) * (id === 'sprint' && G.dir('sprint') === 'weit' ? 0.85 : 1)
   w.cd[id] = w['cdm_' + id] = cdr; return true
 }
 
@@ -110,6 +115,7 @@ export function cast(id) {
 export const heroBite = () => G.D.bite * (w.sun > 0 ? 1.25 : 1) * (w.drag > 0 ? 3 : 1)
 export function slash(x, y, a, col) { if (w.slashes.length < 14) w.slashes.push({ x, y, a, col, t: 0 }) }
 export function dust(x, y, n = 3) { for (let i = 0; i < n && w.parts.length < 170; i++) { const a = R() * TAU, v = 20 + R() * 60; w.parts.push({ x: x + (R() - 0.5) * 12, y: y + 5, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6 - 12, t: 0, l: 0.4 + R() * 0.4, col: 'rgba(226,208,164,.55)', r: 3 + R() * 5 }) } }
+export const spinBoss = k => { if (w.fight && dist(w.hero, { x: w.fight.x, y: w.fight.y + 60 }) < 110) hitBoss(k) }
 export function hitPrey(e, mul = 1, by) {
   if (e.dead) return
   e.hp -= G.D.bite * mul * (w.sun > 0 ? 1.25 : 1) * (w.drag > 0 ? 3 : 1); e.fear = 1.2
@@ -138,18 +144,21 @@ function hitBoss(mul) {
 // Schaden an der Heldin. Gibt true zurück, wenn er sitzt.
 export function harm(dmg, who) {
   if (w.inv > 0 || w.drag > 0 || (w.fight && w.fight.st === 'dead')) return false
-  const h = w.hero; dmg *= G.D.armor * (0.9 + R() * 0.2); w.hp -= dmg; w.calm = 0; w.inv = 0.75; w.combo = 0; sfx('hit'); w.shake = 9; w.flash = Math.min(0.4, 0.14 + dmg / G.D.hp * 0.6); w.stop = 0.05; vibrate(45); float(h.x, h.y - 28, '-' + G.fmt(dmg), '#ff8a7a', 1); burst(h.x, h.y, '#ff8a7a', 7, 120); h.mood = 'angst'; h.moodT = 0.8
+  const h = w.hero; dmg *= G.D.armor * (w.ruf > 0 && G.dir('ruf') === 'schutz' ? 0.6 : 1) * (0.9 + R() * 0.2); w.hp -= dmg; w.calm = 0; w.inv = 0.75; w.combo = 0; sfx('hit'); w.shake = 9; w.flash = Math.min(0.4, 0.14 + dmg / G.D.hp * 0.6); w.stop = 0.05; vibrate(45); float(h.x, h.y - 28, '-' + G.fmt(dmg), '#ff8a7a', 1); burst(h.x, h.y, '#ff8a7a', 7, 120); h.mood = 'angst'; h.moodT = 0.8
   if (w.hp <= 0) down(who); return true
 }
+// Kleiner Biss aus der Horde: ohne Schonzeit, dafür schwach
+export function nip(dmg, who) { if (w.inv > 0 || w.drag > 0) return false; const h = w.hero; w.hp -= dmg * G.D.armor * (w.ruf > 0 && G.dir('ruf') === 'schutz' ? 0.6 : 1); w.calm = 0; w.flash = Math.max(w.flash, 0.1); if (R() < 0.5) float(h.x, h.y - 24, '-' + G.fmt(dmg), '#ff9a8a'); if (w.hp <= 0) down(who); return true }
 export function sap(dmg) { if (w.drag > 0) return; w.hp = Math.max(1, w.hp - dmg); w.calm = 0; float(w.hero.x, w.hero.y - 24, '-' + G.fmt(dmg), '#b9e04a') }
 export function heal(k) { const v = Math.min(G.D.hp - w.hp, G.D.hp * k); if (v > 0) { w.hp += v; float(w.hero.x, w.hero.y - 28, '+' + G.fmt(v), '#9be37e', 1) } }
 function down() {
   const h = w.hero; sfx('hit'); w.shake = 12
   if (w.tails >= 1) {
     w.tails -= 1; w.hp = G.D.hp * 0.45; w.inv = 2.2; w.boost = 2.4; G.S.stats.tails++
-    const t = h.p[13]; w.tailDrop = { x: t.x, y: t.y, t: 0, a: h.dir(13), c: h.look }; float(h.x, h.y - 40, tr('Schwanz ab!'), '#ffb3a8', 1)
+    const t = h.p[13]; w.tailDrop = { x: t.x, y: t.y, t: 0, a: h.dir(13), c: h.look }; Macht.tailBoom(t.x, t.y); float(h.x, h.y - 40, tr('Schwanz ab!'), '#ffb3a8', 1)
     if (G.S.stats.tails === 1) on.toast(tr('Dein Schwanz hat dich gerettet und lenkt den Gegner ab. Er wächst wieder nach!'), 'good')
   } else if (w.fight) { const b = w.fight; endFight(); on.lose(b) } else if (w.ring) Foes.leaveRing(1)
+  else if (w.bau) Bau.end(1)
   else { let n = cur.i; while (n > 0 && !G.S.nests[n]) n--; load(n); w.inv = 3; w.heat = Math.max(w.heat, 50); w.tails = Math.max(w.tails, 0.5); w.hp = G.D.hp * 0.6; Party.healAll(0.6); on.toast(tr('Gerade noch in die Ritze geschlüpft! Verloren hast du nichts.'), '') }
 }
 const bossHurt = () => harm(G.lifeAt(G.topLv(w.fight.i)) * 0.33)
@@ -217,20 +226,23 @@ function updHaz(dt) {
 }
 
 // ---------- Gegner in der Wildnis ----------
+export function minka() { const h = w.hero, L = w.bau?.Lv || Math.max(G.S.lvl, G.lvRange(cur.i)[1]); w.catT = 260 + R() * 200; w.enemies.push({ type: 'paw', name: tr('Minka'), st: 'stalk', t: 3.2, x: h.x + 260, y: h.y - 420, n: 4, col: '#2b2733', c: cur, L, hp: 1, maxHp: 1, minka: 1, ph: 0 }); sfx('warn'); if (!cur.bau) on.toast(tr('Minka, die Nachtkatze! Niemand besiegt sie. Versteck dich im Busch oder in der Ritze, oder weich den Pfoten aus.'), 'bad') }
 function updFoes(dt) {
   const h = w.hero, unseen = w.hidden || w.tarn > 0 || w.safe || w.drag > 0 || w.look > 0 || (cur.i === 0 && dist(h, cur.nest) < 300), E = ENEMY[A.enemy], S = G.S
-  const calm = (S.area === 0 && S.stats.foes < 6) || Foes.engaged().length > 0; if (cur.cave1) return
-  if (E.type === 'swoop' || E.type === 'paw') {
+  const calm = (S.area === 0 && S.stats.foes < 6) || Foes.engaged().length > 0; if (cur.cave1 && !cur.bau) return
+  // Minka, die Nachtkatze: niemand besiegt sie. Verstecken, ablenken oder ausweichen
+  if (!cur.bau && S.max > 0 && S.lvl >= 10 && isNight()) { w.catT = (w.catT ?? 25 + R() * 50) - (calm || unseen ? 0 : dt); if (w.catT <= 0 && !w.enemies.length) minka() }
+  if (!cur.bau && (E.type === 'swoop' || E.type === 'paw')) {
     w.enemyT -= calm ? 0 : dt
     if (w.enemyT <= 0 && !w.enemies.some(e => !e.c) && !unseen) { w.enemies.push({ ...E, st: 'stalk', t: E.type === 'paw' ? 1 : 2.4, x: h.x + 300, y: h.y - 350, n: E.hits, col: E.c, c: null, L: Math.round((G.lvRange(cur.i)[0] + G.lvRange(cur.i)[1]) / 2), hp: G.biteAt((G.lvRange(cur.i)[0] + G.lvRange(cur.i)[1]) / 2) * 7, maxHp: G.biteAt((G.lvRange(cur.i)[0] + G.lvRange(cur.i)[1]) / 2) * 7 }); sfx('warn'); if (!S.seen[A.enemy]) { S.seen[A.enemy] = 1; on.toast(E.type === 'paw' ? tr('Der Kater! Weich den Kreisen aus oder versteck dich im Busch.') : `${tr('{0}! Lauf aus dem roten Kreis und beiss zu, solange der Vogel am Boden ist.', E.name)}`, 'bad') } }
   }
   for (const e of w.enemies) {
     e.t -= dt; e.hurt = Math.max(0, (e.hurt || 0) - dt); const d = dist(e, h)
     if (e.type === 'swoop' || e.type === 'paw') {
-      if (e.st === 'stalk') { const k = Math.min(1, dt * 1.9); e.x += (h.x - e.x) * k; e.y += (h.y - e.y) * k; if (unseen && e.t < 1) { e.st = 'leave'; e.t = 1.2; { float(h.x, h.y - 30, tr('Entwischt!'), '#d8ff9a'); X.ev('foe', A.enemy) } } else if (e.t <= 0) { e.st = 'aim'; e.t = e.w = e.type === 'paw' ? 0.85 : 0.8; e.x = h.x + (w.vx || 0) * 0.4; e.y = h.y + (w.vy || 0) * 0.4; sfx('warn') } }
+      if (e.st === 'stalk') { const k = Math.min(1, dt * 1.9); e.x += (h.x - e.x) * k; e.y += (h.y - e.y) * k; if (unseen && e.t < 1 && (!cur.bau || e.n < 4)) { e.st = 'leave'; e.t = 1.2; if (e.minka) escaped(); else { float(h.x, h.y - 30, tr('Entwischt!'), '#d8ff9a'); X.ev('foe', A.enemy) } } else if (e.t <= 0) { e.st = 'aim'; e.t = e.w = e.type === 'paw' ? 0.85 : 0.8; e.x = h.x + (w.vx || 0) * 0.4; e.y = h.y + (w.vy || 0) * 0.4; sfx('warn') } }
       else if (e.st === 'aim' && e.t <= 0) { e.st = 'down'; e.t = e.type === 'paw' ? 0.8 : 1.15; sfx('slam'); w.shake = 6; burst(e.x, e.y, '#e9dcb8', 9, 120); if (d < 54 && !unseen) { harm(G.lifeAt(e.L) * 0.24, e.name) } else if (d < 150) { float(h.x, h.y - 30, tr('Ausgewichen!'), '#d8ff9a'); X.ev('foe', A.enemy); xp(2 * G.xpTier(S.area)) } }
-      else if (e.st === 'down' && e.t > 0) { if (d < 62 && w.biteT <= 0) { h.bite = 1; w.biteT = 0.36; hitFoe(e) } }
-      else if (e.st === 'down' && e.t <= 0) { if (--e.n > 0 && !unseen) { e.st = 'stalk'; e.t = 0.55 } else { e.st = 'leave'; e.t = 1.2 } }
+      else if (e.st === 'down' && e.t > 0) { if (d < 62 && w.biteT <= 0) { h.bite = 1; w.biteT = 0.36; if (e.minka) { sfx('tock'); float(e.x, e.y - 40, tr('Zwecklos!'), '#cfd8d4') } else hitFoe(e) } }
+      else if (e.st === 'down' && e.t <= 0) { if (--e.n > 0 && (!unseen || (cur.bau && e.n > 3))) { e.st = 'stalk'; e.t = 0.55 } else { e.st = 'leave'; e.t = 1.2; if (e.minka) escaped() } }
       else if (e.st === 'leave') { e.y -= dt * 420; if (e.t <= 0) { e.dead = 1; w.enemyT = 24 + R() * 22 } }
       continue
     }
@@ -238,6 +250,7 @@ function updFoes(dt) {
   w.enemies = w.enemies.filter(e => !e.dead)
 }
 
+function escaped() { const S = G.S, h = w.hero, first = !S.stats.katze; S.stats.katze++; xp(G.foeXp(S.lvl, 60)); for (let k = 0; k < 9; k++) drop(h.x, h.y, 1); if (first) S.scales += 3; on.toast(first ? tr('Minka zieht ab. Das überlebt nicht jeder! +3 Schuppen') : tr('Minka zieht ab. Du bist ihr wieder entwischt!'), 'gold'); sfx('win') }
 function updEvent(dt) {
   if (cur.cave1) return
   if (w.event) { const v = w.event; v.t -= dt; if (v.id === 'magpie') { v.x += dt * 210; v.y += Math.sin(w.t * 2) * 30 * dt; v.d -= dt; if (v.d <= 0 && v.x > cur.ox + 60 && v.x < cur.ox + cur.w - 60) { v.d = 0.35; drop(v.x, v.y, 0.7) } } if (v.t <= 0) w.event = null; return }
@@ -268,7 +281,7 @@ export function update(dt) {
   w.hidden = !F && L.bushes.some(b => dist(b, h) < b.r * 0.85); w.safe = !F && dist(h, { x: L.nest.x, y: L.nest.y + 8 }) < 52
   const sunny = !F && !rain && !isNight() ? L.suns.find(s => s.k > 0.5 && dist(s, h) < 66) : null
   w.sunny = !!sunny; w.calm += dt; if (w.hp > D.hp) w.hp = D.hp
-  if (!F && !w.ring && w.hp < D.hp && !(w.poison > 0)) w.hp = Math.min(D.hp, w.hp + D.hp * dt * (w.safe ? 0.2 : w.calm < 4 ? 0 : sunny ? 0.09 : 0.035))
+  if (!F && !w.ring && !w.bau && w.hp < D.hp && !(w.poison > 0)) w.hp = Math.min(D.hp, w.hp + D.hp * dt * (w.safe ? 0.2 : w.calm < 4 ? 0 : sunny ? 0.09 : 0.035))
   const warmStone = !F && !sunny && L.suns.some(s => dist(s, h) < 62)
 
   // Wärme. Im Gewächshaus ist alles umgekehrt.
@@ -276,7 +289,7 @@ export function update(dt) {
   if (F) dh = 0
   if (hot) { dh = 1.3 * D.heatLoss; if (wet || w.safe) dh = -24 } else { if (wet && !D.water) dh -= 5; if (sunny) dh = 21; else if (warmStone && isNight()) dh = 9; else if (w.safe) dh = Math.max(dh, 5) }
   // Im Kampfring gibt es keine Sonne: dort bleibt die Heldin warm
-  const before = w.heat; w.heat = cur.ring ? Math.max(w.heat, 60) : clamp(w.heat + dh * dt, 0, 100)
+  const before = w.heat; w.heat = cur.ring || cur.bau ? Math.max(w.heat, 60) : clamp(w.heat + dh * dt, 0, 100)
   if (hot ? before > 12 && w.heat <= 12 : before < 99.5 && w.heat >= 99.5) { if (w.sun < D.sunTime - 8) { w.sun = D.sunTime; S.stats.sun++; G.questEvent('sun'); sfx('sun'); burst(h.x, h.y, '#ffe27a', 20, 150); float(h.x, h.y - 34, hot ? tr('Erfrischt! ×2') : tr('Sonnenkraft! ×2'), '#ffe27a', 1) } }
   const comfy = hot ? 1 - clamp((w.heat - 55) / 45, 0, 1) : clamp(w.heat / 45, 0, 1); w.slow = comfy < 0.35
 
@@ -285,7 +298,7 @@ export function update(dt) {
   let mx = 0, my = 0
   if (w.joy && w.joy.m > 0.08) { mx = w.joy.x * w.joy.m; my = w.joy.y * w.joy.m; w.goal = null }
   else if (w.goal) { const t = w.goal.e || w.goal; if (w.goal.e?.dead) w.goal = null; else { const d = dist(t, h); if (d < (t.r && t.F ? t.r + 16 : 14)) { if (!t.F) w.goal = null } else { const k = w.goal.e && !t.F && d > 65 && d < 130 ? 0.42 : 1; mx = (t.x - h.x) / d * k; my = (t.y - h.y) / d * k } } }
-  let sp = D.speed * (0.52 + 0.48 * comfy) * (w.boost > 0 ? 1.45 : 1) * (w.sun > 0 ? 1.12 : 1) * (w.web > 0 ? 0.5 : 1) * (w.drag > 0 ? 1.35 : wet && !D.water && !hot ? 0.52 : 1)
+  let sp = D.speed * (0.52 + 0.48 * comfy) * (w.boost > 0 ? 1.45 : 1) * (w.tarn > 0 && G.dir('tarn') === 'schatten' ? 1.35 : 1) * (w.sun > 0 ? 1.12 : 1) * (w.web > 0 ? 0.5 : 1) * (w.drag > 0 ? 1.35 : wet && !D.water && !hot ? 0.52 : 1)
   let vx = mx * sp, vy = my * sp
   if (w.dash > 0) { w.dash -= dt; vx = Math.cos(w.dashA) * 640; vy = Math.sin(w.dashA) * 640 }
   if (feat('wind')) { const q = w.wind; q.t -= dt; if (q.t <= 0) { if (q.on) { q.on = 0; q.t = 7 + R() * 7 } else { q.on = 1; q.t = 3.2; const a = R() * TAU; q.x = Math.cos(a); q.y = Math.sin(a) } } q.k = (q.k || 0) + ((q.on ? 1 : 0) - (q.k || 0)) * dt * 3; if (!w.safe) { vx += q.x * q.k * 62; vy += q.y * q.k * 62 } } else w.wind.k = 0
@@ -305,12 +318,12 @@ export function update(dt) {
   if (w.mark && dist(w.mark, h) < 150) w.mark = null
 
   if (F) { updFight(dt); updHaz(dt) } else { updFoes(dt); updEvent(dt); X.update(dt) }
-  if (!F) Foes.update(dt); Party.update(dt)
+  if (!F) { Foes.update(dt); Beute.update(dt) } if (w.bau) Bau.update(dt); Macht.update(dt); Party.update(dt); Story.update(dt)
   if (!w.fight) updLand(dt, sunny)
   updPrey(dt); updPals(dt)
   if (w.tailDrop) { w.tailDrop.t += dt; if (w.tailDrop.t > 5) w.tailDrop = null }
   if (w.lash) { w.lash.t -= dt; if (w.lash.t <= 0) w.lash = null }
-  for (const d of w.drops) { d.t += dt; d.vx *= 1 - dt * 3; d.vy *= 1 - dt * 3; const r = dist(d, h); if (d.t > 0.4 && r < 95) { d.vx += (h.x - d.x) / r * 1500 * dt; d.vy += (h.y - d.y) / r * 1500 * dt } d.x += d.vx * dt; d.y += d.vy * dt; if (d.t > 0.4 && r < 20) { d.done = 1; S.glitter += d.v; float(d.x, d.y - 12, '+' + G.fmt(d.v), '#ffd6f2'); sfx('glitter') } }
+  for (const d of w.drops) { d.t += dt; d.vx *= 1 - dt * 3; d.vy *= 1 - dt * 3; const r = dist(d, h); if (d.t > 0.4 && r < 95) { d.vx += (h.x - d.x) / r * 1500 * dt; d.vy += (h.y - d.y) / r * 1500 * dt } d.x += d.vx * dt; d.y += d.vy * dt; if (d.t > 0.4 && r < 20) { d.done = 1; if (w.bau) d.v = Bau.glitter(d.v); else S.glitter += d.v; float(d.x, d.y - 12, '+' + G.fmt(d.v), '#ffd6f2'); sfx('glitter') } }
   w.drops = w.drops.filter(d => !d.done && d.t < 25)
   for (const f of w.floats) f.t += dt; w.floats = w.floats.filter(f => f.t < (f.big ? 1.7 : 1))
   for (const p of w.parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - dt * 4; p.vy *= 1 - dt * 4 } w.parts = w.parts.filter(p => p.t < p.l)
@@ -318,7 +331,7 @@ export function update(dt) {
 function updLand(dt, sunny) {
   const h = w.hero, S = G.S
   for (const c of w.act) {
-    c.sunT -= dt; if (c.sunT <= 0) { c.sunT = 38; const off = c.suns.filter(s => !s.on), onn = c.suns.filter(s => s.on && s !== sunny); if (off.length) off[Math.floor(R() * off.length)].on = 1; if (onn.length > 2) onn[Math.floor(R() * onn.length)].on = 0 }
+    if (c.bau) continue; c.sunT -= dt; if (c.sunT <= 0) { c.sunT = 38; const off = c.suns.filter(s => !s.on), onn = c.suns.filter(s => s.on && s !== sunny); if (off.length) off[Math.floor(R() * off.length)].on = 1; if (onn.length > 2) onn[Math.floor(R() * onn.length)].on = 0 }
     if (c.cave1) continue
     if (w.spots.filter(s => s.c === c).length < 9) { c.spotT = (c.spotT || 0) + dt; if (c.spotT > 3.4) { c.spotT = 0; spawnSpot(c) } }
     c.preyT = (c.preyT || 0) + dt; if (c.preyT > 0.5 && w.prey.filter(e => e.c === c).length < (c === cur ? 30 : 16)) { c.preyT = 0; spawnPrey(null, null, c) }
@@ -394,14 +407,15 @@ function dragon(dt) {
 // Tippen: Beute anpeilen oder Ort ansteuern
 export function tap(x, y) { let b = null, bd = 48; for (const e of w.foes) { const d = Math.hypot(e.x - x, e.y - y); if (!e.dead && d < Math.max(44, e.r + 12)) { e.bar = 6; if (d < bd) { bd = d; b = e } } } for (const e of w.prey) { const d = Math.hypot(e.x - x, e.y - y); if (d < bd) { bd = d; b = e } } const o = !w.fight && !cur.ring && X.things().find(o => Math.hypot(o.x - x, o.y - y) < o.r)
   // Bewohner, Ring, Brett und Höhle lassen sich direkt antippen; ist die Heldin noch weg, läuft sie hin
-  if (o && (o.k === 'npc' || !b)) { if (w.near?.k === o.k) return on.use(); w.goal = { x: o.x, y: o.y, use: o.k } } else w.goal = b ? { e: b } : { x, y }; sfx('tap') }
+  const q = !w.fight && !cur.ring && !cur.cave1 && o?.k !== 'szene' && Party.tapped(x, y); if (q && (!b || Math.hypot(q.x - x, q.y - y) < bd)) { w.near = { k: 'pal', arg: q.id }; return on.use() }
+  if (o && (o.k === 'npc' || o.k === 'szene' || !b)) { if (w.near?.k === o.k) return on.use(); w.goal = { x: o.x, y: o.y, use: o.k } } else w.goal = b ? { e: b } : { x, y }; sfx('tap') }
 export const toWorld = (sx, sy) => ({ x: (sx - w.view.ox) / w.view.z, y: (sy - w.view.oy) / w.view.z })
 
 // ---------- Zeichnen ----------
 let dark
 export function draw(c, vw, vh, dpr, dt) {
   const h = w.hero, F = w.fight; w.zk = (w.zk || 0) + ((w.look > 0.5 ? 1 : 0) - (w.zk || 0)) * Math.min(1, dt * 3.5)
-  const z = F ? Math.min(vw / (ARENA.rx * 2 + 30), vh / 640) : cur.ring ? Math.min(vw / 560, vh / 800) : (wide() ? clamp(Math.min(vw / 1100, vh / 620), 1.1, 2.4) : clamp(vw / 390, 0.95, 1.7) * 1.08) * (1 - w.zk * 0.52) * (1 - (w.zf || 0) * 0.1), S = G.S
+  const z = F ? Math.min(vw / (ARENA.rx * 2 + 30), vh / 640) : cur.ring ? Math.min(vw / 560, vh / 800) : (wide() ? clamp(Math.min(vw / 1100, vh / 620), 1.1, 2.4) : clamp(vw / 390, 0.95, 1.7) * 1.08) * (1 - w.zk * 0.52) * (1 - (w.zf || 0) * 0.1) * (cur.bau ? 0.92 : 1), S = G.S
   w.zf = (w.zf || 0) + ((Foes.engaged().length ? 1 : 0) - (w.zf || 0)) * Math.min(1, dt * 1.6)
   const tx = F ? ARENA.x : cur.ring ? cur.ox + 280 : h.x + (w.vx || 0) * 0.22, ty = F ? ARENA.y + 8 : cur.ring ? cur.oy + 372 : h.y + (w.vy || 0) * 0.22 + (w.near?.k === 'guard' ? -55 : 25), k = 1 - Math.pow(0.004, dt)
   w.cam.x += (tx - w.cam.x) * k; w.cam.y += (ty - w.cam.y) * k
@@ -410,56 +424,56 @@ export function draw(c, vw, vh, dpr, dt) {
   c.setTransform(dpr * z, 0, 0, dpr * z, ox * dpr, oy * dpr)
   const x0 = cx - hw - 12, y0 = cy - hh - 12, x1 = cx + hw + 12, y1 = cy + hh + 12
   c.fillStyle = cur.ring ? '#3e4a3c' : cur.cave1 ? '#0b0a10' : (pat ||= V.woodPattern(c)); c.fillRect(x0, y0, x1 - x0, y1 - y0)
-  if (cur.cave1) { cur.bmp ||= cur.ring ? V.ringGround(cur) : V.caveGround(cur); c.drawImage(cur.bmp, cur.ox - 60, cur.oy - 60, cur.w + 120, cur.h + 120) } else land(c, x0, y0, x1, y1)
+  if (cur.cave1) { cur.bmp ||= cur.ring ? V.ringGround(cur) : V.caveGround(cur, cur.art); c.drawImage(cur.bmp, cur.ox - 60, cur.oy - 60, cur.w + 120, cur.h + 120) } else land(c, x0, y0, x1, y1)
   const vis = (o, r = 70) => o.x > x0 - r && o.x < x1 + r && o.y > y0 - r && o.y < y1 + r, night = clamp(Math.min((w.day - NIGHT + 14) / 20, (DAY - w.day) / 14), 0, 1)
 
   if (F) drawArena(c, F, x0, y0, x1, y1)
   else {
-    if (!cur.cave1) Fx.grass(c, vis, dt)
+    if (!cur.cave1) { Fx.water(c, L, vis, night); Fx.grass(c, vis, dt); Deko.draw(c, w.act, vis, w.t, h, true, (w.wind.k || 0) * w.wind.x) }
     X.drawUnder(c, vis)
-    for (const s of L.suns) if (s.k > 0.03 && vis(s, 130)) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = s.k * (1 - night) * (w.event?.id === 'rain' ? 0.15 : 1); const r = 98 + Math.sin(w.t * 1.6) * 4, g = c.createRadialGradient(s.x, s.y, 12, s.x, s.y, r); g.addColorStop(0, 'rgba(255,190,50,.42)'); g.addColorStop(0.6, 'rgba(255,170,30,.26)'); g.addColorStop(1, 'rgba(255,170,30,0)'); c.fillStyle = g; c.beginPath(); c.arc(s.x, s.y, r, 0, TAU); c.fill(); c.strokeStyle = 'rgba(255,240,170,.35)'; c.lineWidth = 3; for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + w.t * 0.12; c.beginPath(); c.moveTo(s.x + Math.cos(a) * 72, s.y + Math.sin(a) * 72); c.lineTo(s.x + Math.cos(a) * 84, s.y + Math.sin(a) * 84); c.stroke() } c.restore() }
+    for (const s of L.suns) if (s.k > 0.03 && vis(s, 170)) Fx.sunspot(c, s, s.k * (1 - night) * (w.event?.id === 'rain' ? 0.15 : 1))
     for (const m of L.mounds) if (vis(m)) { Art.drawMound(c, m, w.t); if (m.p > 0 && m.left) arc(c, m.x, m.y - 6, 34, m.p) }
-    for (const s of w.spots) if (vis(s)) { const p = 0.75 + Math.sin(w.t * 4 + s.ph) * 0.25; c.fillStyle = 'rgba(255,140,220,.24)'; c.beginPath(); c.arc(s.x, s.y, 21 * p + 6, 0, TAU); c.fill(); for (let i = 0; i < 5; i++) { const a = i * 1.257 + s.ph; c.fillStyle = i % 2 ? '#fff' : '#ff9be0'; Art.star(c, s.x + Math.cos(a) * 10, s.y + Math.sin(a) * 8, 3 + 4 * Math.abs(Math.sin(w.t * 3 + i * 2 + s.ph)), 4) } if (s.p > 0) arc(c, s.x, s.y, 24, s.p) }
+    for (const s of w.spots) if (vis(s)) { Fx.spot(c, s); if (s.p > 0) arc(c, s.x, s.y, 24, s.p) }
   }
   if (!F) { for (const e of w.enemies) foeUnder(c, e); Foes.drawUnder(c) }
-  Fx.waves(c, dt)
+  Macht.drawUnder(c); Fx.waves(c, dt)
   if (w.tailDrop) { const d = w.tailDrop; c.save(); c.globalAlpha = Math.min(1, 5 - d.t); c.strokeStyle = d.c.base; c.lineCap = 'round'; c.translate(d.x, d.y); c.rotate(d.a); c.beginPath(); for (let i = 0; i < 9; i++) c.lineTo(-i * 4, Math.sin(w.t * 26 + i * 1.1) * 5 * Math.max(0.1, 1 - d.t / 4)); c.lineWidth = 4; c.stroke(); c.restore() }
   if (!F) for (const e of w.prey) if (vis(e, 30)) Art.drawPrey(c, e, w.t)
-  for (const d of w.drops) { c.fillStyle = '#ff9be0'; Art.star(c, d.x, d.y, 7 + Math.sin(w.t * 9 + d.t) * 2, 4); c.fillStyle = '#fff'; Art.star(c, d.x, d.y, 3.4, 4) }
+  for (const d of w.drops) Fx.gem(c, d.x, d.y, d.t)
   if (!F) X.drawOver(c, vis, true)
-  for (const p of w.pals) if (vis(p, 60)) { p.draw(c, p.leave ? { alpha: clamp(p.leave, 0.01, 1) } : {}); if (p.carry) carried(c, p) }
-  if (!F) Foes.draw(c, vis); Party.draw(c, vis)
+  for (const p of w.pals) if (vis(p, 60)) { p.draw(c, { ...p.o, alpha: p.leave ? clamp(p.leave, 0.01, 1) : 0 }); if (p.carry) carried(c, p) }
+  if (!F) { Beute.draw(c, vis); Foes.draw(c, vis); Story.draw(c, vis) } Party.draw(c, vis)
   // Im Getümmel bleibt die eigene Eidechse erkennbar
   if (Party.list.length && (F || w.zf > 0.05)) { c.globalAlpha = F ? 0.7 : w.zf * 0.7; c.strokeStyle = '#ffe27a'; c.lineWidth = 2.5; c.beginPath(); c.ellipse(h.p[4].x, h.p[4].y + 3, 25, 19, 0, 0, TAU); c.stroke(); c.globalAlpha = 1 }
   if (w.goal && !w.goal.e) { c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 2; c.beginPath(); c.arc(w.goal.x, w.goal.y, 9 + Math.sin(w.t * 8) * 2, 0, TAU); c.stroke() } else if (w.goal) { c.strokeStyle = '#ffe27a'; c.lineWidth = 2; c.beginPath(); c.arc(w.goal.e.x, w.goal.e.y - (w.goal.e.F ? 0 : 5), (w.goal.e.r || 9) + 9, 0, TAU); c.stroke() }
-  if (w.sun > 0) { const g = c.createRadialGradient(h.x, h.y, 4, h.x, h.y, 46); g.addColorStop(0, 'rgba(255,215,80,.6)'); g.addColorStop(1, 'rgba(255,215,80,0)'); c.fillStyle = g; c.beginPath(); c.arc(h.x, h.y, 46, 0, TAU); c.fill() }
+  if (w.sun > 0) glow(c, h.x, h.y, 62, '#ffd34a', 0.62 + Math.sin(w.t * 5) * 0.08, 1)
   if (w.lash) { const a = w.lash, l = a.r * Math.sin(a.t / 0.28 * Math.PI); c.strokeStyle = '#e0406a'; c.lineCap = 'round'; for (const da of [-0.6, 0, 0.6]) { c.lineWidth = 4; c.beginPath(); c.moveTo(h.x, h.y); c.quadraticCurveTo(h.x + Math.cos(h.a) * l * 0.5, h.y + Math.sin(h.a) * l * 0.5, h.x + Math.cos(h.a + da) * l, h.y + Math.sin(h.a + da) * l); c.stroke() } }
   if (w.drag > 0) { const k = h.look, g = 1.5; h.look = DRAGON; c.save(); c.translate(h.x, h.y); c.scale(g, g); c.translate(-h.x, -h.y); h.draw(c, { hat: 'hoerner', back: 'schwingen', claw: '#ffb03c' }); c.restore(); h.look = k }
-  else if (!(w.inv > 0 && w.inv < 2.1 && !(w.dash > 0) && !(w.spin > 0) && Math.sin(w.t * 34) > 0.35)) h.draw(c, { ...wearing(S.worn), alpha: w.tarn > 0 ? 0.38 : 0 })
-  if (!F) { X.drawOver(c, vis, false); for (const e of w.enemies) foeOver(c, e); for (const b of L.bushes) if (vis(b)) Art.drawBush(c, b, w.t, dist(b, h) < b.r) }
+  else if (!(w.inv > 0 && w.inv < 2.1 && !(w.dash > 0) && !(w.spin > 0) && Math.sin(w.t * 34) > 0.35)) h.draw(c, { ...wearing(S.worn, S.fund), alpha: w.tarn > 0 ? 0.38 : 0 })
+  if (!F) { if (!cur.cave1) Deko.draw(c, w.act, vis, w.t, h, false, (w.wind.k || 0) * w.wind.x); X.drawOver(c, vis, false); for (const e of w.enemies) foeOver(c, e); for (const b of L.bushes) if (vis(b)) Art.drawBush(c, b, w.t, dist(b, h) < b.r) }
   else { Art.drawBoss(c, F, w.t, h); drawHaz(c) }
-  Fx.slashes(c, dt)
+  Macht.draw(c); Fx.slashes(c, dt)
   if (w.web > 0) { c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.6; c.beginPath(); for (let i = 0; i < 5; i++) { const a = i * 0.63; c.moveTo(h.x - Math.cos(a) * 19, h.y - Math.sin(a) * 19); c.lineTo(h.x + Math.cos(a) * 19, h.y + Math.sin(a) * 19) } c.moveTo(h.x + 11, h.y); c.arc(h.x, h.y, 11, 0, TAU); c.stroke() }
   if (w.hp < G.D.hp * 0.995 && w.look <= 0) { const p = w.hp / G.D.hp; c.fillStyle = 'rgba(16,26,23,.85)'; c.beginPath(); c.roundRect(h.x - 25, h.y - 36, 50, 9, 4.5); c.fill(); c.fillStyle = p > 0.5 ? '#7bd45a' : p > 0.25 ? '#ffb347' : '#ff5a48'; c.beginPath(); c.roundRect(h.x - 23, h.y - 34, Math.max(4, 46 * p), 5, 2.5); c.fill() }
   if (w.event?.id === 'magpie') Art.drawBirdTop(c, w.event.x, w.event.y - 40, 0.7, '#e9eef0', w.t)
   if (!F && !cur.ring && w.look <= 0) X.drawHint(c)
-  for (const p of w.parts) { c.globalAlpha = 1 - p.t / p.l; c.fillStyle = p.col; c.beginPath(); c.arc(p.x, p.y, p.r, 0, TAU); c.fill() } c.globalAlpha = 1
+  Fx.particles(c)
 
   // Licht
   c.setTransform(dpr, 0, 0, dpr, 0, 0)
-  w.dk += ((cur.ring ? 0 : !F && A.feat.includes('dark') ? cur.cave1 ? 0.7 : 0.8 : night * (F ? 0.2 : w.look > 0.5 ? 0.25 : 0.52)) - w.dk) * Math.min(1, dt * 2.5); const dk = w.dk
+  w.dk += ((cur.ring ? 0 : !F && A.feat.includes('dark') ? cur.bau ? 0.42 : cur.cave1 ? 0.7 : 0.8 : night * (F ? 0.2 : w.look > 0.5 ? 0.25 : 0.52)) - w.dk) * Math.min(1, dt * 2.5); const dk = w.dk
   const open = !F && !cur.cave1
   if (dk > 0.02 || open) { // Dunkelheit, Laubschatten und Farbstimmung in einer kleinen Ebene: nur einmal über den ganzen Bildschirm malen
     const s = 0.4; dark ||= document.createElement('canvas'); const DW = Math.ceil(vw * s), DH = Math.ceil(vh * s); if (dark.width !== DW || dark.height !== DH) { dark.width = DW; dark.height = DH }
     const d = dark.getContext('2d'); d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, DW, DH); if (dk > 0.02) { d.fillStyle = `rgba(12,16,48,${dk})`; d.fillRect(0, 0, DW, DH); d.globalCompositeOperation = 'destination-out'
     const hole = (o, r, a = 1) => { const X = (o.x * z + ox) * s, Y = (o.y * z + oy) * s, Rr = r * z * s; if (X < -Rr || Y < -Rr || X > DW + Rr || Y > DH + Rr) return; const g = d.createRadialGradient(X, Y, 0, X, Y, Rr); g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(0.5, `rgba(0,0,0,${a * 0.7})`); g.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = g; d.fillRect(X - Rr, Y - Rr, Rr * 2, Rr * 2) }
-    hole(h, w.drag > 0 ? 260 : 165); hole(L.nest, cur.i ? 130 : 260, 0.8); for (const o of X.lights()) hole(o, o.r, 0.9); for (const e of w.prey) if (PREY[e.kind].glow) hole(e, 62, 0.85); for (const o of w.spots) hole(o, 36, 0.6); if (A.feat.includes('dark')) for (const o of L.suns) if (o.k > 0.2) hole(o, 110 * o.k, 0.85); for (const e of w.enemies) if (e.st !== 'roam') hole(e, 70, 0.7); for (const e of w.foes) hole(e, e.elite ? 120 : 78, 0.75); for (const p of Party.list) hole(p, 75, 0.7) }
+    hole(h, w.drag > 0 ? 260 : 165); hole(L.nest, cur.i ? 130 : 260, 0.8); for (const o of X.lights()) hole(o, o.r, 0.9); for (const e of w.prey) if (PREY[e.kind].glow) hole(e, 62, 0.85); for (const o of w.spots) hole(o, 36, 0.6); for (const o of Deko.lights(w.act)) hole(o, 74, 0.7); if (A.feat.includes('dark')) for (const o of L.suns) if (o.k > 0.2) hole(o, 110 * o.k, 0.85); for (const e of w.enemies) if (e.st !== 'roam') hole(e, 70, 0.7); for (const e of w.foes) hole(e, e.elite ? 120 : 78, 0.75); for (const p of Party.list) hole(p, 75, 0.7) }
     if (open) { d.setTransform(z * s, 0, 0, z * s, ox * s, oy * s); d.globalCompositeOperation = 'destination-over'; Fx.canopy(d, x0, y0, x1, y1); d.setTransform(s, 0, 0, s, 0, 0); d.globalCompositeOperation = 'source-over'; Fx.tint(d, vw, vh); d.setTransform(1, 0, 0, 1, 0, 0) }
     c.drawImage(dark, 0, 0, vw, vh)
   }
   if (open) Fx.ambient(c, vw, vh, z, ox, oy, A.ground)
   // Namen, Stufen und Sprechblasen über der Dunkelheit, damit sie nachts lesbar bleiben
-  c.setTransform(dpr * z, 0, 0, dpr * z, ox * dpr, oy * dpr); if (!F) Foes.drawOver(c, vis); Party.drawOver(c, vis); c.setTransform(dpr, 0, 0, dpr, 0, 0)
+  c.setTransform(dpr * z, 0, 0, dpr * z, ox * dpr, oy * dpr); if (!F) Foes.drawOver(c, vis); Party.drawOver(c, vis); if (!F) Story.drawOver(c, vis); c.setTransform(dpr, 0, 0, dpr, 0, 0)
   if (w.event?.id === 'rain' && !F) { c.fillStyle = 'rgba(40,70,100,.2)'; c.fillRect(0, 0, vw, vh); c.strokeStyle = 'rgba(210,235,250,.5)'; c.lineWidth = 1.4; c.beginPath(); for (let i = 0; i < 55; i++) { const x = (i * 97.3 + w.t * 90) % (vw + 40) - 20, y = (i * 173.7 + w.t * 720) % (vh + 40) - 20; c.moveTo(x, y); c.lineTo(x - 3, y + 15) } c.stroke() }
   if (w.wind.k > 0.05 && !F) { c.strokeStyle = `rgba(255,255,255,${0.4 * w.wind.k})`; c.lineWidth = 2; c.lineCap = 'round'; c.beginPath(); const { x: a, y: b } = w.wind; for (let i = 0; i < 16; i++) { const m = (n, M) => ((n % M) + M) % M, x = m(i * 137 + a * w.t * 480, vw + 120) - 60, y = m(i * 219 + b * w.t * 480, vh + 120) - 60; c.moveTo(x, y); c.lineTo(x - a * 46, y - b * 46) } c.stroke() }
   if (!F && w.heat < 22 && !A.feat.includes('hot')) edge(c, vw, vh, `rgba(90,160,220,${0.5 * (1 - w.heat / 22)})`)
@@ -504,6 +518,7 @@ function pointers(c, vw, vh, z, ox, oy) {
 }
 const warnC = (c, x, y, r, p) => { c.fillStyle = 'rgba(230,50,40,.22)'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.fillStyle = 'rgba(230,50,40,.4)'; c.beginPath(); c.arc(x, y, r * clamp(p, 0, 1), 0, TAU); c.fill(); c.strokeStyle = '#ff5a48'; c.lineWidth = 3; c.setLineDash([9, 6]); c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke(); c.setLineDash([]) }
 function foeUnder(c, e) {
+  if (e.minka) { const q = w.t * 1.4, x = w.cam.x + Math.sin(q * 0.7) * 60, y = w.cam.y - 190 + Math.cos(q) * 20, a = e.st === 'leave' ? Math.max(0, e.t) * 0.4 : 0.42; c.save(); c.globalAlpha = a; c.fillStyle = '#05060d'; c.beginPath(); c.ellipse(x, y, 190, 130, 0, 0, TAU); c.fill(); for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x + s * 165, y - 30); c.lineTo(x + s * 150, y - 205); c.lineTo(x + s * 40, y - 110); c.fill() } c.restore(); for (const s of [-1, 1]) { glow(c, x + s * 66, y - 10, 46, '#d6ff5a', a * 1.5, 1); c.save(); c.globalAlpha = Math.min(1, a * 2.2); c.fillStyle = '#e9ff8a'; c.beginPath(); c.ellipse(x + s * 66, y - 10, 21, Math.sin(w.t * 1.7) > 0.96 ? 2 : 14, 0, 0, TAU); c.fill(); c.fillStyle = '#0a0a12'; c.beginPath(); c.ellipse(x + s * 66 + clamp((w.hero.x - x) * 0.05, -7, 7), y - 9, 4, 12, 0, 0, TAU); c.fill(); c.restore() } }
   if (e.type === 'swoop' && e.st === 'stalk') { c.globalAlpha = 0.3; Art.drawBirdTop(c, e.x, e.y, 1.5 - Math.min(1, e.t / 3) * 0.4, '#000', w.t); c.globalAlpha = 1 }
   if (e.st === 'aim') warnC(c, e.x, e.y, 54, 1 - e.t / e.w)
 }
@@ -511,12 +526,10 @@ function foeOver(c, e) {
   const nearC = Math.abs(e.x - w.cam.x) < 700 && Math.abs(e.y - w.cam.y) < 900; if (!nearC) return
   if (e.type === 'swoop' && (e.st === 'down' || e.st === 'leave' || (e.st === 'aim' && e.t < 0.2))) Art.drawBirdTop(c, e.x, e.y - (e.st === 'aim' ? e.t * 900 : 0), e.st === 'leave' ? 1.3 : 1.1, e.col, w.t)
   if (e.type === 'paw' && (e.st === 'down' || (e.st === 'aim' && e.t < 0.16))) Art.drawPaw(c, e.x, e.y - (e.st === 'aim' ? e.t * 1500 : 0), 1.05, e.col)
-  if (e.st === 'down' && !e.beat) Foes.plate(c, e.x, e.y - 74, e.L, e.name, e.hp / e.maxHp, { full: 1 })
+  if (e.st === 'down' && !e.beat && !e.minka) Foes.plate(c, e.x, e.y - 74, e.L, e.name, e.hp / e.maxHp, { full: 1 })
 }
 function drawArena(c, F, x0, y0, x1, y1) {
-  c.save(); c.fillStyle = 'rgba(10,20,18,.62)'; c.fillRect(x0, y0, x1 - x0, y1 - y0); c.translate(ARENA.x, ARENA.y); c.scale(1, ARENA.ry / ARENA.rx); const g = c.createRadialGradient(0, 0, 30, 0, 0, ARENA.rx + 14); g.addColorStop(0, '#d9c795'); g.addColorStop(0.85, '#c2ab74'); g.addColorStop(1, '#9d8857'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, ARENA.rx + 14, 0, TAU); c.fill(); c.restore()
-  const q = rng(F.i + 3); c.fillStyle = 'rgba(110,85,40,.22)'; for (let i = 0; i < 60; i++) { const a = q() * TAU, d = Math.sqrt(q()); c.beginPath(); c.ellipse(ARENA.x + Math.cos(a) * d * 180, ARENA.y + Math.sin(a) * d * 280, 2 + q() * 7, 1 + q() * 4, 0, 0, TAU); c.fill() }
-  for (let i = 0; i < 26; i++) { const a = i / 26 * TAU, s = 15 + q() * 10; c.fillStyle = 'rgba(0,0,0,.3)'; const x = ARENA.x + Math.cos(a) * (ARENA.rx + 18), y = ARENA.y + Math.sin(a) * (ARENA.ry + 22); c.beginPath(); c.ellipse(x + 3, y + 5, s, s * 0.8, a, 0, TAU); c.fill(); c.fillStyle = ['#8a938f', '#767f7c', '#9ca49f'][i % 3]; c.beginPath(); c.ellipse(x, y, s, s * 0.8, a, 0, TAU); c.fill() }
+  c.save(); c.fillStyle = 'rgba(10,20,18,.62)'; c.fillRect(x0, y0, x1 - x0, y1 - y0); c.restore(); const W = ARENA.rx * 2 + 130, H = ARENA.ry * 2 + 140; c.drawImage(V.arena(F.i, ARENA.rx, ARENA.ry), ARENA.x - W / 2, ARENA.y - H / 2, W, H)
 }
 function drawHaz(c) {
   for (const z of w.haz) {

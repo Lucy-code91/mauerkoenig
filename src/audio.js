@@ -37,6 +37,7 @@ const FX = {
   dash: () => note(320, 0.2, 'sine', 0.2, 2.6),
   call: () => [0, 5, 0, 9].forEach((n, i) => note(hz(n, 440), 0.16, 'triangle', 0.2, 1.1, ac.currentTime + i * 0.1)),
   hatch: () => [12, 7, 12, 16, 19].forEach((n, i) => note(hz(n, 440), 0.25, 'sine', 0.2, 1.05, ac.currentTime + i * 0.09)),
+  fund: () => { [0, 4, 7, 11, 14, 19].forEach((n, i) => note(hz(n, 523), 0.6, 'triangle', 0.2, 1, ac.currentTime + i * 0.07)); note(98, 0.9, 'sine', 0.3, 0.7) },
   win: () => [0, 4, 7, 12, 7, 12, 16].forEach((n, i) => note(hz(n, 392), 0.5, 'triangle', 0.24, 1, ac.currentTime + i * 0.13)),
 }
 export function sfx(n, a) { if (ac && ac.state === 'running' && G.S.set.sound) try { FX[n](a || 0) } catch {} }
