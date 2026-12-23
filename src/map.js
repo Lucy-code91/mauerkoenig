@@ -1,4 +1,5 @@
 // Weltkarte mit Nebel
+import { tr } from './i18n.js'
 import * as G from './state.js'
 import { area, resident, champ } from './data.js'
 import * as Land from './land.js'
@@ -30,7 +31,7 @@ export function draw(cv, sel) {
       const [nx, ny] = P(L.nest); dot(nx, ny, 8, G.S.nests[i] ? '#ffc93c' : '#6b6b60'); dot(nx, ny, 4.4, '#241d1a')
       if (L.npc && see(L.npc)) { const [x, y] = P(L.npc), m = X.npcMark(i); dot(x, y, 7, m ? '#fff' : '#d8d0b8'); c.fillStyle = '#14211d'; c.font = '800 11px Grandstander, sans-serif'; c.textAlign = 'center'; c.fillText(m || '☺', x, y + 4) }
     } else { c.fillStyle = '#9db59f'; c.font = '800 38px Grandstander, sans-serif'; c.textAlign = 'center'; c.fillText('?', ox + TW / 2, oy + TH / 2 + 14) }
-    if (!lock) { const [a, b] = G.lvRange(i), T = `Stufe ${a}–${b}`; c.font = '800 13px Grandstander, sans-serif'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#14211d'; c.strokeText(T, ox + TW / 2, oy + TH - 9); c.fillStyle = b <= G.S.lvl - 2 ? '#9be37e' : a <= G.S.lvl + 2 ? '#fff' : a <= G.S.lvl + 5 ? '#ffb347' : '#ff6a55'; c.fillText(T, ox + TW / 2, oy + TH - 9) }
+    if (!lock) { const [a, b] = G.lvRange(i), T = `${tr('Stufe {0}–{1}', a, b)}`; c.font = '800 13px Grandstander, sans-serif'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#14211d'; c.strokeText(T, ox + TW / 2, oy + TH - 9); c.fillStyle = b <= G.S.lvl - 2 ? '#9be37e' : a <= G.S.lvl + 2 ? '#fff' : a <= G.S.lvl + 5 ? '#ffb347' : '#ff6a55'; c.fillText(T, ox + TW / 2, oy + TH - 9) }
     c.restore()
     if (G.S.expl[i]) { c.fillStyle = '#ffc93c'; star(c, ox + TW - 14, oy + 14, 8) }
     if (i === sel) { c.strokeStyle = '#ffc93c'; c.lineWidth = 4; c.beginPath(); c.roundRect(ox + 1, oy + 1, TW - 2, TH - 2, 10); c.stroke() }

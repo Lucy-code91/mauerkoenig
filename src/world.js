@@ -1,4 +1,5 @@
 // Die Spielwelt: Jagd, Sonne, Gegner, Bosskampf und Zeichnen auf den Canvas
+import { tr } from './i18n.js'
 import * as G from './state.js'
 import { area, rng, PREY, ENEMY, RARITY, GOALS } from './data.js'
 import * as Land from './land.js'
@@ -97,7 +98,7 @@ export function cast(id) {
     if (w.fight && dist(h, { x: w.fight.x, y: w.fight.y + 60 }) < r) hitBoss(1 + lv * 0.4)
   }
   if (id === 'wirbel') { const r = 92 + lv * 5; w.spin = 0.34; w.inv = Math.max(w.inv, 0.4); w.waves.push({ x: h.x, y: h.y, r: 14, to: r, t: 0, col: '#ffe27a' }); sfx('slam'); w.shake = 6; dust(h.x, h.y, 12); for (const e of w.foes) if (!e.dead && dist(e, h) < r + e.r) { Foes.hit(e, heroBite() * (0.9 + lv * 0.35), h, { sure: 1 }); if (e.st === 'wind' || e.st === 'fight') Foes.stun(e, 0.9 + lv * 0.12) } for (const e of [...w.prey]) if (dist(e, h) < r) hitPrey(e, 1.5); if (w.fight && dist(h, { x: w.fight.x, y: w.fight.y + 60 }) < r) hitBoss(1.2 + lv * 0.4) }
-  if (id === 'drache') { w.drag = 14; w.shake = 10; sfx('win'); burst(h.x, h.y, '#ff8a2a', 40, 260); float(h.x, h.y - 40, 'Drachengestalt!', '#ffb03c', 1) }
+  if (id === 'drache') { w.drag = 14; w.shake = 10; sfx('win'); burst(h.x, h.y, '#ff8a2a', 40, 260); float(h.x, h.y - 40, tr('Drachengestalt!'), '#ffb03c', 1) }
   if (id === 'tarn') { w.tarn = tarnTime(lv); sfx('sun') }
   if (id === 'ruf') { w.ruf = rufTime(lv); sfx('call'); syncPals(); for (const [i, p] of w.pals.entries()) p.teleport(h.x + Math.cos(i * 0.7) * 60, h.y + Math.sin(i * 0.7) * 60) }
   const cdr = cooldown(id, lv)
@@ -118,14 +119,14 @@ export function hitPrey(e, mul = 1, by) {
   const m = (1 + Math.min(40, w.combo) * G.D.comboVal) * (w.sun > 0 ? 2 : 1) * (by ? 0.6 : 1), v = G.eatValue(e.kind, m, e.c.i)
   G.S.food += v.food; G.S.stats.prey++; G.questEvent('prey', e.kind); xp(v.xp)
   float(e.x, e.y - 14, '+' + G.fmt(v.food), w.sun > 0 ? '#ffe27a' : '#eaffd0'); burst(e.x, e.y, PREY[e.kind].c, 7)
-  if (e.kind === 'gold') { for (let k = 0; k < 10; k++) drop(e.x, e.y, 1); on.toast('Goldkäfer erwischt!', 'gold'); sfx('win') }
-  if (PREY[e.kind].rare) { for (let k = 0; k < 6; k++) drop(e.x, e.y, 1); G.S.scales++; on.toast(`Seltener Fang: ${PREY[e.kind].name}! +1 Schuppe`, 'gold'); sfx('win') }
+  if (e.kind === 'gold') { for (let k = 0; k < 10; k++) drop(e.x, e.y, 1); on.toast(tr('Goldkäfer erwischt!'), 'gold'); sfx('win') }
+  if (PREY[e.kind].rare) { for (let k = 0; k < 6; k++) drop(e.x, e.y, 1); G.S.scales++; on.toast(`${tr('Seltener Fang: {0}! +1 Schuppe', PREY[e.kind].name)}`, 'gold'); sfx('win') }
 }
-export function xp(x) { const up = G.gainXp(x); if (up) { sfx('level'); burst(w.hero.x, w.hero.y, '#ffe27a', 24, 170); float(w.hero.x, w.hero.y - 34, 'Stufe ' + G.S.lvl + '!', '#ffe27a', 1); w.waves.push({ x: w.hero.x, y: w.hero.y, r: 10, to: 130, t: 0, col: '#ffe27a' }); w.hp = G.D.hp; on.level(up) } }
+export function xp(x) { const up = G.gainXp(x); if (up) { sfx('level'); burst(w.hero.x, w.hero.y, '#ffe27a', 24, 170); float(w.hero.x, w.hero.y - 34, tr('Stufe') + ' ' + G.S.lvl + '!', '#ffe27a', 1); w.waves.push({ x: w.hero.x, y: w.hero.y, r: 10, to: 130, t: 0, col: '#ffe27a' }); w.hp = G.D.hp; on.level(up) } }
 export function drop(x, y, k = 0.35, ar) { const a = R() * TAU, v = 60 + R() * 110; w.drops.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, v: G.spotValue(ar) * k }) }
 function hitFoe(e, mul = 1) {
   const v = heroBite() * mul; e.hp -= v; e.hurt = 0.2; sfx('chomp'); slash(e.x, e.y, w.hero.a, '#fff'); float(e.x, e.y - 34, G.fmt(v), '#ffe27a')
-  if (e.hp <= 0) { for (let k = 0; k < 7; k++) drop(e.x, e.y, 0.6); const x = G.foeXp(e.L, 45); xp(x); float(e.x, e.y - 54, `+${G.fmt(x * G.D.xp)} Erfahrung`, '#9be8ff', 1); G.S.stats.foes++; on.toast(e.name + ' in die Flucht geschlagen!', 'good'); sfx('win'); burst(e.x, e.y, e.col, 26, 190); e.st = 'leave'; e.t = 1.2; e.n = 0; e.beat = 1; X.ev('foe', A.enemy) }
+  if (e.hp <= 0) { for (let k = 0; k < 7; k++) drop(e.x, e.y, 0.6); const x = G.foeXp(e.L, 45); xp(x); float(e.x, e.y - 54, `${tr('+{0} Erfahrung', G.fmt(x * G.D.xp))}`, '#9be8ff', 1); G.S.stats.foes++; on.toast(e.name + ' ' + tr('in die Flucht geschlagen!'), 'good'); sfx('win'); burst(e.x, e.y, e.col, 26, 190); e.st = 'leave'; e.t = 1.2; e.n = 0; e.beat = 1; X.ev('foe', A.enemy) }
 }
 function hitBoss(mul) {
   const b = w.fight; if (!b || b.hp <= 0) return
@@ -145,10 +146,10 @@ function down() {
   const h = w.hero; sfx('hit'); w.shake = 12
   if (w.tails >= 1) {
     w.tails -= 1; w.hp = G.D.hp * 0.45; w.inv = 2.2; w.boost = 2.4; G.S.stats.tails++
-    const t = h.p[13]; w.tailDrop = { x: t.x, y: t.y, t: 0, a: h.dir(13), c: h.look }; float(h.x, h.y - 40, 'Schwanz ab!', '#ffb3a8', 1)
-    if (G.S.stats.tails === 1) on.toast('Dein Schwanz hat dich gerettet und lenkt den Gegner ab. Er wächst wieder nach!', 'good')
+    const t = h.p[13]; w.tailDrop = { x: t.x, y: t.y, t: 0, a: h.dir(13), c: h.look }; float(h.x, h.y - 40, tr('Schwanz ab!'), '#ffb3a8', 1)
+    if (G.S.stats.tails === 1) on.toast(tr('Dein Schwanz hat dich gerettet und lenkt den Gegner ab. Er wächst wieder nach!'), 'good')
   } else if (w.fight) { const b = w.fight; endFight(); on.lose(b) } else if (w.ring) Foes.leaveRing(1)
-  else { let n = cur.i; while (n > 0 && !G.S.nests[n]) n--; load(n); w.inv = 3; w.heat = Math.max(w.heat, 50); w.tails = Math.max(w.tails, 0.5); w.hp = G.D.hp * 0.6; Party.healAll(0.6); on.toast('Gerade noch in die Ritze geschlüpft! Verloren hast du nichts.', '') }
+  else { let n = cur.i; while (n > 0 && !G.S.nests[n]) n--; load(n); w.inv = 3; w.heat = Math.max(w.heat, 50); w.tails = Math.max(w.tails, 0.5); w.hp = G.D.hp * 0.6; Party.healAll(0.6); on.toast(tr('Gerade noch in die Ritze geschlüpft! Verloren hast du nichts.'), '') }
 }
 const bossHurt = () => harm(G.lifeAt(G.topLv(w.fight.i)) * 0.33)
 // Begleiter und Volk beissen den Boss
@@ -194,7 +195,7 @@ function updFight(dt) {
   const b = w.fight, h = w.hero; b.t -= dt; b.weak = Math.max(0, (b.weak || 0) - dt); b.hurt = Math.max(0, b.hurt - dt); b.open += ((b.st === 'attack' ? 0.5 + Math.sin(w.t * 9) * 0.5 : 0) - b.open) * dt * 9
   if (b.st === 'dead') { b.y -= dt * 60; if (R() < dt * 30) burst(b.x + (R() - 0.5) * 150, b.y + (R() - 0.5) * 120, '#ffe27a', 4, 140); if (b.t <= 0) { const r = G.beatBoss(b.i); r.xp = G.foeXp(G.topLv(b.i), r.first ? 420 : 200) * G.D.xp; xp(r.xp / G.D.xp); endFight(); if (r.first) openWay(b.i); on.win(b, r) } return }
   if (b.st !== 'tired') b.x += (ARENA.x + Math.sin(w.t * 0.8) * 70 - b.x) * dt * 1.6
-  if (b.t <= 0) { if (b.st === 'attack') { b.st = 'tired'; b.t = 3.6; if (b.n === 1) on.toast('Jetzt ist der Boss müde. Zubeissen!', 'good') } else if (b.st === 'tired' || b.st === 'enter') { b.st = 'idle'; b.t = 0.7 } else { b.st = 'attack'; b.t = pattern(b) + 0.15 } }
+  if (b.t <= 0) { if (b.st === 'attack') { b.st = 'tired'; b.t = 3.6; if (b.n === 1) on.toast(tr('Jetzt ist der Boss müde. Zubeissen!'), 'good') } else if (b.st === 'tired' || b.st === 'enter') { b.st = 'idle'; b.t = 0.7 } else { b.st = 'attack'; b.t = pattern(b) + 0.15 } }
   const near = Math.hypot((h.x - b.x) * 0.8, h.y - b.y - 60)
   if (near < 66) { if (w.biteT <= 0) { hitBoss(1); h.bite = 1; w.biteT = 0.38 } }
   // Kopf ist fest: Heldin wird weggeschoben
@@ -220,13 +221,13 @@ function updFoes(dt) {
   const calm = (S.area === 0 && S.stats.foes < 6) || Foes.engaged().length > 0; if (cur.cave1) return
   if (E.type === 'swoop' || E.type === 'paw') {
     w.enemyT -= calm ? 0 : dt
-    if (w.enemyT <= 0 && !w.enemies.some(e => !e.c) && !unseen) { w.enemies.push({ ...E, st: 'stalk', t: E.type === 'paw' ? 1 : 2.4, x: h.x + 300, y: h.y - 350, n: E.hits, col: E.c, c: null, L: Math.round((G.lvRange(cur.i)[0] + G.lvRange(cur.i)[1]) / 2), hp: G.biteAt((G.lvRange(cur.i)[0] + G.lvRange(cur.i)[1]) / 2) * 7, maxHp: G.biteAt((G.lvRange(cur.i)[0] + G.lvRange(cur.i)[1]) / 2) * 7 }); sfx('warn'); if (!S.seen[A.enemy]) { S.seen[A.enemy] = 1; on.toast(E.type === 'paw' ? 'Der Kater! Weich den Kreisen aus oder versteck dich im Busch.' : `${E.name}! Lauf aus dem roten Kreis und beiss zu, solange der Vogel am Boden ist.`, 'bad') } }
+    if (w.enemyT <= 0 && !w.enemies.some(e => !e.c) && !unseen) { w.enemies.push({ ...E, st: 'stalk', t: E.type === 'paw' ? 1 : 2.4, x: h.x + 300, y: h.y - 350, n: E.hits, col: E.c, c: null, L: Math.round((G.lvRange(cur.i)[0] + G.lvRange(cur.i)[1]) / 2), hp: G.biteAt((G.lvRange(cur.i)[0] + G.lvRange(cur.i)[1]) / 2) * 7, maxHp: G.biteAt((G.lvRange(cur.i)[0] + G.lvRange(cur.i)[1]) / 2) * 7 }); sfx('warn'); if (!S.seen[A.enemy]) { S.seen[A.enemy] = 1; on.toast(E.type === 'paw' ? tr('Der Kater! Weich den Kreisen aus oder versteck dich im Busch.') : `${tr('{0}! Lauf aus dem roten Kreis und beiss zu, solange der Vogel am Boden ist.', E.name)}`, 'bad') } }
   }
   for (const e of w.enemies) {
     e.t -= dt; e.hurt = Math.max(0, (e.hurt || 0) - dt); const d = dist(e, h)
     if (e.type === 'swoop' || e.type === 'paw') {
-      if (e.st === 'stalk') { const k = Math.min(1, dt * 1.9); e.x += (h.x - e.x) * k; e.y += (h.y - e.y) * k; if (unseen && e.t < 1) { e.st = 'leave'; e.t = 1.2; { float(h.x, h.y - 30, 'Entwischt!', '#d8ff9a'); X.ev('foe', A.enemy) } } else if (e.t <= 0) { e.st = 'aim'; e.t = e.w = e.type === 'paw' ? 0.85 : 0.8; e.x = h.x + (w.vx || 0) * 0.4; e.y = h.y + (w.vy || 0) * 0.4; sfx('warn') } }
-      else if (e.st === 'aim' && e.t <= 0) { e.st = 'down'; e.t = e.type === 'paw' ? 0.8 : 1.15; sfx('slam'); w.shake = 6; burst(e.x, e.y, '#e9dcb8', 9, 120); if (d < 54 && !unseen) { harm(G.lifeAt(e.L) * 0.24, e.name) } else if (d < 150) { float(h.x, h.y - 30, 'Ausgewichen!', '#d8ff9a'); X.ev('foe', A.enemy); xp(2 * G.xpTier(S.area)) } }
+      if (e.st === 'stalk') { const k = Math.min(1, dt * 1.9); e.x += (h.x - e.x) * k; e.y += (h.y - e.y) * k; if (unseen && e.t < 1) { e.st = 'leave'; e.t = 1.2; { float(h.x, h.y - 30, tr('Entwischt!'), '#d8ff9a'); X.ev('foe', A.enemy) } } else if (e.t <= 0) { e.st = 'aim'; e.t = e.w = e.type === 'paw' ? 0.85 : 0.8; e.x = h.x + (w.vx || 0) * 0.4; e.y = h.y + (w.vy || 0) * 0.4; sfx('warn') } }
+      else if (e.st === 'aim' && e.t <= 0) { e.st = 'down'; e.t = e.type === 'paw' ? 0.8 : 1.15; sfx('slam'); w.shake = 6; burst(e.x, e.y, '#e9dcb8', 9, 120); if (d < 54 && !unseen) { harm(G.lifeAt(e.L) * 0.24, e.name) } else if (d < 150) { float(h.x, h.y - 30, tr('Ausgewichen!'), '#d8ff9a'); X.ev('foe', A.enemy); xp(2 * G.xpTier(S.area)) } }
       else if (e.st === 'down' && e.t > 0) { if (d < 62 && w.biteT <= 0) { h.bite = 1; w.biteT = 0.36; hitFoe(e) } }
       else if (e.st === 'down' && e.t <= 0) { if (--e.n > 0 && !unseen) { e.st = 'stalk'; e.t = 0.55 } else { e.st = 'leave'; e.t = 1.2 } }
       else if (e.st === 'leave') { e.y -= dt * 420; if (e.t <= 0) { e.dead = 1; w.enemyT = 24 + R() * 22 } }
@@ -242,11 +243,11 @@ function updEvent(dt) {
   w.eventT -= G.S.stats.prey > 15 ? dt : 0; if (w.eventT > 0) return
   w.eventT = 65 + R() * 45; const id = ['ants', 'gold', 'magpie', 'rain', 'swarm'][Math.floor(R() * 5)], h = w.hero, a = R() * TAU, at = r => inC(cur, { x: h.x + Math.cos(a) * r, y: h.y + Math.sin(a) * r }, 70)
   w.event = { id, t: { rain: 22, magpie: 9 }[id] || 12 }
-  if (id === 'ants') { const p = at(170); for (let i = 0; i < 16; i++) spawnPrey('ameise', { x: p.x + i * 13, y: p.y + Math.sin(i * 0.7) * 16 }); on.toast('Ameisenstrasse! Perfekt für eine Fangserie.', 'good') }
-  if (id === 'gold') { spawnPrey('gold', at(190)); on.toast('Ein Goldkäfer! Schnell hinterher!', 'gold') }
-  if (id === 'magpie') { Object.assign(w.event, { x: h.x - 700, y: h.y - 60, d: 0 }); on.toast('Die Elster verliert ihre Beute. Sammle das Glitzer ein!', 'gold') }
-  if (id === 'rain') { for (let i = 0; i < 9; i++) { const q = R() * TAU, r = 90 + R() * 210; spawnPrey('wurm', { x: h.x + Math.cos(q) * r, y: h.y + Math.sin(q) * r }) } if (R() < 0.4) spawnPrey('regenschnecke', at(240)); on.toast('Sommerregen! Die Würmer kommen heraus.', 'good') }
-  if (id === 'swarm') { const p = at(150); for (let i = 0; i < 12; i++) spawnPrey('fliege', { x: p.x + (R() - 0.5) * 130, y: p.y + (R() - 0.5) * 130 }); on.toast('Ein Fliegenschwarm!', 'good') }
+  if (id === 'ants') { const p = at(170); for (let i = 0; i < 16; i++) spawnPrey('ameise', { x: p.x + i * 13, y: p.y + Math.sin(i * 0.7) * 16 }); on.toast(tr('Ameisenstrasse! Perfekt für eine Fangserie.'), 'good') }
+  if (id === 'gold') { spawnPrey('gold', at(190)); on.toast(tr('Ein Goldkäfer! Schnell hinterher!'), 'gold') }
+  if (id === 'magpie') { Object.assign(w.event, { x: h.x - 700, y: h.y - 60, d: 0 }); on.toast(tr('Die Elster verliert ihre Beute. Sammle das Glitzer ein!'), 'gold') }
+  if (id === 'rain') { for (let i = 0; i < 9; i++) { const q = R() * TAU, r = 90 + R() * 210; spawnPrey('wurm', { x: h.x + Math.cos(q) * r, y: h.y + Math.sin(q) * r }) } if (R() < 0.4) spawnPrey('regenschnecke', at(240)); on.toast(tr('Sommerregen! Die Würmer kommen heraus.'), 'good') }
+  if (id === 'swarm') { const p = at(150); for (let i = 0; i < 12; i++) spawnPrey('fliege', { x: p.x + (R() - 0.5) * 130, y: p.y + (R() - 0.5) * 130 }); on.toast(tr('Ein Fliegenschwarm!'), 'good') }
 }
 
 // ---------- Hauptschritt ----------
@@ -275,7 +276,7 @@ export function update(dt) {
   if (hot) { dh = 1.3 * D.heatLoss; if (wet || w.safe) dh = -24 } else { if (wet && !D.water) dh -= 5; if (sunny) dh = 21; else if (warmStone && isNight()) dh = 9; else if (w.safe) dh = Math.max(dh, 5) }
   // Im Kampfring gibt es keine Sonne: dort bleibt die Heldin warm
   const before = w.heat; w.heat = cur.ring ? Math.max(w.heat, 60) : clamp(w.heat + dh * dt, 0, 100)
-  if (hot ? before > 12 && w.heat <= 12 : before < 99.5 && w.heat >= 99.5) { if (w.sun < D.sunTime - 8) { w.sun = D.sunTime; S.stats.sun++; G.questEvent('sun'); sfx('sun'); burst(h.x, h.y, '#ffe27a', 20, 150); float(h.x, h.y - 34, hot ? 'Erfrischt! ×2' : 'Sonnenkraft! ×2', '#ffe27a', 1) } }
+  if (hot ? before > 12 && w.heat <= 12 : before < 99.5 && w.heat >= 99.5) { if (w.sun < D.sunTime - 8) { w.sun = D.sunTime; S.stats.sun++; G.questEvent('sun'); sfx('sun'); burst(h.x, h.y, '#ffe27a', 20, 150); float(h.x, h.y - 34, hot ? tr('Erfrischt! ×2') : tr('Sonnenkraft! ×2'), '#ffe27a', 1) } }
   const comfy = hot ? 1 - clamp((w.heat - 55) / 45, 0, 1) : clamp(w.heat / 45, 0, 1); w.slow = comfy < 0.35
 
   if (w.drag > 0) dragon(dt)
@@ -321,7 +322,7 @@ function updLand(dt, sunny) {
     if (w.spots.filter(s => s.c === c).length < 9) { c.spotT = (c.spotT || 0) + dt; if (c.spotT > 3.4) { c.spotT = 0; spawnSpot(c) } }
     c.preyT = (c.preyT || 0) + dt; if (c.preyT > 0.5 && w.prey.filter(e => e.c === c).length < (c === cur ? 30 : 16)) { c.preyT = 0; spawnPrey(null, null, c) }
   }
-  if (!cur.cave1 && isNight() && R() < dt * (X.wants('mondfalter') ? 0.2 : 0.006) && !w.prey.some(e => e.kind === 'mondfalter')) { const a = R() * TAU; spawnPrey('mondfalter', { x: h.x + Math.cos(a) * 210, y: h.y + Math.sin(a) * 210 }); on.toast('Ein Mondfalter! Schnell, bevor er verschwindet.', 'gold') }
+  if (!cur.cave1 && isNight() && R() < dt * (X.wants('mondfalter') ? 0.2 : 0.006) && !w.prey.some(e => e.kind === 'mondfalter')) { const a = R() * TAU; spawnPrey('mondfalter', { x: h.x + Math.cos(a) * 210, y: h.y + Math.sin(a) * 210 }); on.toast(tr('Ein Mondfalter! Schnell, bevor er verschwindet.'), 'gold') }
   for (const s of L.suns) s.k += ((s.on ? 1 : 0) - s.k) * dt * 0.9
   for (const s of w.spots) if (dist(s, h) < 27) { s.p += dt * 1.7; if (R() < dt * 25) burst(s.x, s.y, '#ffd6f2', 1); if (s.p >= 1) { s.done = 1; const v = G.spotValue(s.c.i) * (w.sun > 0 ? 1.5 : 1); S.glitter += v; S.stats.spots++; G.questEvent('spots'); sfx('glitter'); float(s.x, s.y - 14, '+' + G.fmt(v), '#ffd6f2', 1); burst(s.x, s.y, '#ff9be0', 14, 130); const f = G.rollFind(s.c.i, 0.055); if (f) on.find(f) } } else s.p = Math.max(0, s.p - dt)
   w.spots = w.spots.filter(s => !s.done)
@@ -390,7 +391,9 @@ function dragon(dt) {
 }
 
 // Tippen: Beute anpeilen oder Ort ansteuern
-export function tap(x, y) { let b = null, bd = 48; for (const e of w.foes) { const d = Math.hypot(e.x - x, e.y - y); if (!e.dead && d < Math.max(44, e.r + 12)) { e.bar = 6; if (d < bd) { bd = d; b = e } } } for (const e of w.prey) { const d = Math.hypot(e.x - x, e.y - y); if (d < bd) { bd = d; b = e } } w.goal = b ? { e: b } : { x, y }; sfx('tap') }
+export function tap(x, y) { let b = null, bd = 48; for (const e of w.foes) { const d = Math.hypot(e.x - x, e.y - y); if (!e.dead && d < Math.max(44, e.r + 12)) { e.bar = 6; if (d < bd) { bd = d; b = e } } } for (const e of w.prey) { const d = Math.hypot(e.x - x, e.y - y); if (d < bd) { bd = d; b = e } } const o = !w.fight && !cur.ring && X.things().find(o => Math.hypot(o.x - x, o.y - y) < o.r)
+  // Bewohner, Ring, Brett und Höhle lassen sich direkt antippen; ist die Heldin noch weg, läuft sie hin
+  if (o && (o.k === 'npc' || !b)) { if (w.near?.k === o.k) return on.use(); w.goal = { x: o.x, y: o.y, use: o.k } } else w.goal = b ? { e: b } : { x, y }; sfx('tap') }
 export const toWorld = (sx, sy) => ({ x: (sx - w.view.ox) / w.view.z, y: (sy - w.view.oy) / w.view.z })
 
 // ---------- Zeichnen ----------
@@ -422,6 +425,7 @@ export function draw(c, vw, vh, dpr, dt) {
   if (w.tailDrop) { const d = w.tailDrop; c.save(); c.globalAlpha = Math.min(1, 5 - d.t); c.strokeStyle = d.c.base; c.lineCap = 'round'; c.translate(d.x, d.y); c.rotate(d.a); c.beginPath(); for (let i = 0; i < 9; i++) c.lineTo(-i * 4, Math.sin(w.t * 26 + i * 1.1) * 5 * Math.max(0.1, 1 - d.t / 4)); c.lineWidth = 4; c.stroke(); c.restore() }
   if (!F) for (const e of w.prey) if (vis(e, 30)) Art.drawPrey(c, e, w.t)
   for (const d of w.drops) { c.fillStyle = '#ff9be0'; Art.star(c, d.x, d.y, 7 + Math.sin(w.t * 9 + d.t) * 2, 4); c.fillStyle = '#fff'; Art.star(c, d.x, d.y, 3.4, 4) }
+  if (!F) X.drawOver(c, vis, true)
   for (const p of w.pals) if (vis(p, 60)) { p.draw(c, p.leave ? { alpha: clamp(p.leave, 0.01, 1) } : {}); if (p.carry) carried(c, p) }
   if (!F) Foes.draw(c, vis); Party.draw(c, vis)
   // Im Getümmel bleibt die eigene Eidechse erkennbar
@@ -431,12 +435,13 @@ export function draw(c, vw, vh, dpr, dt) {
   if (w.lash) { const a = w.lash, l = a.r * Math.sin(a.t / 0.28 * Math.PI); c.strokeStyle = '#e0406a'; c.lineCap = 'round'; for (const da of [-0.6, 0, 0.6]) { c.lineWidth = 4; c.beginPath(); c.moveTo(h.x, h.y); c.quadraticCurveTo(h.x + Math.cos(h.a) * l * 0.5, h.y + Math.sin(h.a) * l * 0.5, h.x + Math.cos(h.a + da) * l, h.y + Math.sin(h.a + da) * l); c.stroke() } }
   if (w.drag > 0) { const k = h.look, g = 1.5; h.look = DRAGON; c.save(); c.translate(h.x, h.y); c.scale(g, g); c.translate(-h.x, -h.y); h.draw(c, { hat: 'hoerner', back: 'schwingen', claw: '#ffb03c' }); c.restore(); h.look = k }
   else if (!(w.inv > 0 && w.inv < 2.1 && !(w.dash > 0) && !(w.spin > 0) && Math.sin(w.t * 34) > 0.35)) h.draw(c, { ...wearing(S.worn), alpha: w.tarn > 0 ? 0.38 : 0 })
-  if (!F) { X.drawOver(c, vis); for (const e of w.enemies) foeOver(c, e); for (const b of L.bushes) if (vis(b)) Art.drawBush(c, b, w.t, dist(b, h) < b.r) }
+  if (!F) { X.drawOver(c, vis, false); for (const e of w.enemies) foeOver(c, e); for (const b of L.bushes) if (vis(b)) Art.drawBush(c, b, w.t, dist(b, h) < b.r) }
   else { Art.drawBoss(c, F, w.t, h); drawHaz(c) }
   Fx.slashes(c, dt)
   if (w.web > 0) { c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.6; c.beginPath(); for (let i = 0; i < 5; i++) { const a = i * 0.63; c.moveTo(h.x - Math.cos(a) * 19, h.y - Math.sin(a) * 19); c.lineTo(h.x + Math.cos(a) * 19, h.y + Math.sin(a) * 19) } c.moveTo(h.x + 11, h.y); c.arc(h.x, h.y, 11, 0, TAU); c.stroke() }
   if (w.hp < G.D.hp * 0.995 && w.look <= 0) { const p = w.hp / G.D.hp; c.fillStyle = 'rgba(16,26,23,.85)'; c.beginPath(); c.roundRect(h.x - 25, h.y - 36, 50, 9, 4.5); c.fill(); c.fillStyle = p > 0.5 ? '#7bd45a' : p > 0.25 ? '#ffb347' : '#ff5a48'; c.beginPath(); c.roundRect(h.x - 23, h.y - 34, Math.max(4, 46 * p), 5, 2.5); c.fill() }
   if (w.event?.id === 'magpie') Art.drawBirdTop(c, w.event.x, w.event.y - 40, 0.7, '#e9eef0', w.t)
+  if (!F && !cur.ring && w.look <= 0) X.drawHint(c)
   for (const p of w.parts) { c.globalAlpha = 1 - p.t / p.l; c.fillStyle = p.col; c.beginPath(); c.arc(p.x, p.y, p.r, 0, TAU); c.fill() } c.globalAlpha = 1
 
   // Licht
@@ -491,7 +496,10 @@ function pointers(c, vw, vh, z, ox, oy) {
   const gt = X.goalTarget(); if (gt) P.push([gt, '#ffc93c', 'goal']); const T = X.target(); if (T) P.push([T, '#8fe9a0', 'quest'])
   if (!w.mark && (G.D.bite * G.D.bossMul >= G.rec(G.S.max) || GOALS[G.S.goal]?.stat === 'bosses') && Land.dirTo(G.S.max, G.S.max + 1) >= 0) P.push([Land.guardPos(G.S.max), '#ff7a5a', 'boss'])
   if (w.spots.length && P.length < 3) P.push([near(w.spots), '#ff9be0', 'spot'])
-  const used = []; for (const [o, col, ic] of P) { const x = o.x * z + ox, y = o.y * z + oy; if (x > 0 && x < vw && y > 120 && y < vh - 90) continue; const a = Math.atan2(y - vh / 2, x - vw / 2); let X = clamp(vw / 2 + Math.cos(a) * vw, 52, vw - 26), Y = clamp(vh / 2 + Math.sin(a) * vh, 172, vh - 185) + (used.some(u => Math.hypot(u[0] - clamp(vw / 2 + Math.cos(a) * vw, 52, vw - 26), u[1] - clamp(vh / 2 + Math.sin(a) * vh, 172, vh - 185)) < 36) ? -40 : 0); if (w.pad?.h && X > vw - w.pad.w - 34 && Y > vh - w.pad.h - 108) X = vw - w.pad.w - 36; used.push([X, Y]); c.save(); c.translate(X, Y); c.fillStyle = 'rgba(20,33,29,.75)'; c.beginPath(); c.arc(0, 0, 17, 0, TAU); c.fill(); c.fillStyle = col; if (ic === 'spot') Art.star(c, 0, 0, 10, 4); else if (ic === 'drop') { c.beginPath(); c.moveTo(0, -10); c.quadraticCurveTo(11, 4, 0, 9); c.quadraticCurveTo(-11, 4, 0, -10); c.fill() } else if (ic === 'gold') Art.star(c, 0, 0, 10); else if (ic === 'quest' || ic === 'goal' || ic === 'boss' || ic === 'flag') { c.font = '800 22px Grandstander, sans-serif'; c.textAlign = 'center'; if (ic === 'flag') { c.fillRect(-6, -10, 3, 20); c.beginPath(); c.moveTo(-3, -10); c.lineTo(10, -5); c.lineTo(-3, 0); c.fill() } else if (ic === 'quest' || ic === 'goal') c.fillText(ic === 'goal' ? '!' : '?', 0, 8); else { c.beginPath(); c.arc(0, 1, 7, 0, TAU); c.fill(); c.beginPath(); c.moveTo(-9, -10); c.lineTo(-1, -5); c.lineTo(-7, 0); c.moveTo(9, -10); c.lineTo(1, -5); c.lineTo(7, 0); c.fill() } } else Art.star(c, 0, 0, 11, 9); c.rotate(a); c.beginPath(); c.moveTo(27, 0); c.lineTo(19, -6); c.lineTo(19, 6); c.fill(); c.restore() }
+  // Wegweiser: Aufgabe grün, Ziel gelb. Am Rand, solange das Ziel nicht im Bild ist, sonst ein kleiner Pfeil darüber
+  const seen = o => { const x = o.x * z + ox, y = o.y * z + oy; return x > 0 && x < vw && y > 120 && y < vh - 90 }
+  for (const [o, col] of P.filter(p => p[2] === 'quest' || p[2] === 'goal')) if (seen(o)) { if (w.near?.k === 'npc' && o === cur.npc) continue; const x = o.x * z + ox, y = o.y * z + oy - (o.kind ? 30 : o.F ? 74 : o === cur.npc ? 104 : 58) * z - Math.sin(w.t * 3) * 3; c.beginPath(); c.moveTo(x - 11, y - 6); c.lineTo(x + 11, y - 6); c.lineTo(x, y + 8); c.closePath(); c.lineJoin = 'round'; c.strokeStyle = '#14211d'; c.lineWidth = 6; c.stroke(); c.fillStyle = col; c.fill() }
+  const used = []; for (const [o, col, ic] of P) { const x = o.x * z + ox, y = o.y * z + oy; if (x > 0 && x < vw && y > 120 && y < vh - 90) continue; const a = Math.atan2(y - vh / 2, x - vw / 2); let X = clamp(vw / 2 + Math.cos(a) * vw, 52, vw - 26), Y = clamp(vh / 2 + Math.sin(a) * vh, 172, vh - 185) + (used.some(u => Math.hypot(u[0] - clamp(vw / 2 + Math.cos(a) * vw, 52, vw - 26), u[1] - clamp(vh / 2 + Math.sin(a) * vh, 172, vh - 185)) < 36) ? -40 : 0); if (w.pad?.h && X > vw - w.pad.w - 34 && Y > vh - w.pad.h - 108) X = vw - w.pad.w - 36; used.push([X, Y]); c.save(); c.translate(X, Y); c.fillStyle = 'rgba(20,33,29,.75)'; c.beginPath(); c.arc(0, 0, 17, 0, TAU); c.fill(); c.fillStyle = col; if (ic === 'spot') Art.star(c, 0, 0, 10, 4); else if (ic === 'drop') { c.beginPath(); c.moveTo(0, -10); c.quadraticCurveTo(11, 4, 0, 9); c.quadraticCurveTo(-11, 4, 0, -10); c.fill() } else if (ic === 'gold') Art.star(c, 0, 0, 10); else if (ic === 'quest' || ic === 'goal') { c.beginPath(); c.arc(0, 0, 14, 0, TAU); c.fill(); c.save(); c.rotate(Math.atan2(o.y - h.y, o.x - h.x)); c.fillStyle = '#14211d'; c.beginPath(); for (const [x, y] of [[10, 0], [1, -8], [1, -3], [-9, -3], [-9, 3], [1, 3], [1, 8]]) c.lineTo(x, y); c.fill(); c.restore() } else if (ic === 'boss' || ic === 'flag') { if (ic === 'flag') { c.fillRect(-6, -10, 3, 20); c.beginPath(); c.moveTo(-3, -10); c.lineTo(10, -5); c.lineTo(-3, 0); c.fill() } else { c.beginPath(); c.arc(0, 1, 7, 0, TAU); c.fill(); c.beginPath(); c.moveTo(-9, -10); c.lineTo(-1, -5); c.lineTo(-7, 0); c.moveTo(9, -10); c.lineTo(1, -5); c.lineTo(7, 0); c.fill() } } else Art.star(c, 0, 0, 11, 9); c.rotate(a); c.beginPath(); c.moveTo(27, 0); c.lineTo(19, -6); c.lineTo(19, 6); c.fill(); c.restore() }
 }
 const warnC = (c, x, y, r, p) => { c.fillStyle = 'rgba(230,50,40,.22)'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.fillStyle = 'rgba(230,50,40,.4)'; c.beginPath(); c.arc(x, y, r * clamp(p, 0, 1), 0, TAU); c.fill(); c.strokeStyle = '#ff5a48'; c.lineWidth = 3; c.setLineDash([9, 6]); c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke(); c.setLineDash([]) }
 function foeUnder(c, e) {

@@ -1,4 +1,5 @@
 // Gegner mit Stufen: Verhalten, Angriffe mit Ankündigung, Anführer, Kampfring
+import { tr } from './i18n.js'
 import * as G from './state.js'
 import { FOES, AFFIX, foesOf, champ, area } from './data.js'
 import * as Land from './land.js'
@@ -76,7 +77,7 @@ export function hit(e, dmg, from, o = {}) {
   const v = dmg * pos * ct * (e.weak > 0 ? 1.5 : 1) * (1 + G.mastery(e.k0) * 0.06) * (cr ? 1.8 : 1); e.hp -= v; e.hurt = 0.2; e.bar = 5; if (e.st === 'roam' || e.st === 'back') { e.st = 'notice'; e.t = 0.25 }
   W.float(e.x + (R() - 0.5) * 20, e.y - e.r - 22 - e.z, G.fmt(v) + (cr ? '!' : ''), from !== w.hero ? '#b6f29a' : ct > 1 ? '#ff9b4a' : dz || cr ? '#ffe27a' : pos < 0.5 ? '#a9b4b0' : '#fff', cr ? 1 : 0)
   W.slash(e.x + (from.x - e.x) * 0.35, e.y - e.z + (from.y - e.y) * 0.35, Math.atan2(e.y - from.y, e.x - from.x), dz ? '#ffe27a' : pos < 0.5 ? '#cfd8d4' : '#fff')
-  if (from === w.hero) { sfx(pos < 0.5 ? 'tock' : 'chomp'); w.stop = dz ? 0.035 : 0.015; if (pos < 0.3 && !G.S.seen.panzer) { G.S.seen.panzer = 1; W.on.toast('Vorne prallt dein Biss ab. Geh von hinten ran oder warte, bis er Sternchen sieht!', '') } }
+  if (from === w.hero) { sfx(pos < 0.5 ? 'tock' : 'chomp'); w.stop = dz ? 0.035 : 0.015; if (pos < 0.3 && !G.S.seen.panzer) { G.S.seen.panzer = 1; W.on.toast(tr('Vorne prallt dein Biss ab. Geh von hinten ran oder warte, bis er Sternchen sieht!'), '') } }
   if (e.hp <= 0) kill(e)
   return v
 }
@@ -84,11 +85,11 @@ export function stun(e, s) { if (e.dead) return; e.st = 'dizzy'; e.t = Math.max(
 function kill(e) {
   const S = G.S; e.dead = 1; e.hp = 0; e.t = 0.6; S.stats.foes++; S.kills[e.k0] = (S.kills[e.k0] || 0) + 1
   const x = G.foeXp(e.L, e.champ ? 360 : e.elite ? 105 : 28), n = G.S.kills[e.k0]; w.stop = e.elite ? 0.12 : 0.06; w.shake = Math.max(w.shake, e.elite ? 10 : 5)
-  sfx(e.elite ? 'win' : 'down'); W.burst(e.x, e.y, e.col, e.elite ? 34 : 16, 190); W.burst(e.x, e.y, '#ffe27a', 10, 150); W.float(e.x, e.y - e.r - 34, `+${G.fmt(x * G.D.xp)} Erfahrung`, '#9be8ff', 1)
+  sfx(e.elite ? 'win' : 'down'); W.burst(e.x, e.y, e.col, e.elite ? 34 : 16, 190); W.burst(e.x, e.y, '#ffe27a', 10, 150); W.float(e.x, e.y - e.r - 34, `${tr('+{0} Erfahrung', G.fmt(x * G.D.xp))}`, '#9be8ff', 1)
   for (let k = 0; k < (e.champ ? 14 : e.elite ? 9 : 4); k++) W.drop(e.x, e.y, 0.5, e.c?.i)
   W.xp(x); P.onKill(e, x); X.ev('foe', e.k0)
-  if ([10, 50, 200].includes(n)) W.on.toast(`${e.F.name}: Steckbrief erweitert! +6 % Schaden gegen diese Art`, 'gold')
-  if (e.elite && !e.champ && !e.ring) { S.stats.elites++; S.scales++; W.on.toast(`${e.name} besiegt! +1 Schuppe`, 'gold'); const f = G.rollFind(e.c.i, 0.3); if (f) W.on.find(f) }
+  if ([10, 50, 200].includes(n)) W.on.toast(`${tr('{0}: Steckbrief erweitert! +6 % Schaden gegen diese Art', e.F.name)}`, 'gold')
+  if (e.elite && !e.champ && !e.ring) { S.stats.elites++; S.scales++; W.on.toast(`${tr('{0} besiegt! +1 Schuppe', e.name)}`, 'gold'); const f = G.rollFind(e.c.i, 0.3); if (f) W.on.find(f) }
   if (e.champ && !e.ring) W.on.champ(e, G.beatChamp(e.c.i))
   if (e.resc) P.rescued()
 }
@@ -111,9 +112,9 @@ function begin(e, T, mv, n) {
 }
 function near(e) { // knapp ausgewichen?
   if (e.miss || e.got || e.T !== w.hero || w.inv > 1.5) return; const m = MV[e.mv], h = w.hero; if (!inShape(e, m, h, 46)) return
-  e.miss = 1; e.open = 2.2; W.float(h.x, h.y - 30, 'Ausgewichen!', '#d8ff9a')
+  e.miss = 1; e.open = 2.2; W.float(h.x, h.y - 30, tr('Ausgewichen!'), '#d8ff9a')
 }
-function after(e) { const m = MV[e.mv]; if (e.mn > 1) { const T = target(e); if (T) return begin(e, T, e.mv, e.mn - 1) } e.st = 'dizzy'; e.t = m.diz * (e.af === 'wild' ? 0.75 : 1) * (e.champ ? 0.85 : 1); e.z = 0; e.cd = 0.5 + R() * 0.9; e.n++; if (G.S.stats.foes < 3 && !G.S.seen.dizzy) { G.S.seen.dizzy = 1; W.on.toast('Er sieht Sternchen! Lauf hin, deine Eidechse beisst von selbst.', 'good') } }
+function after(e) { const m = MV[e.mv]; if (e.mn > 1) { const T = target(e); if (T) return begin(e, T, e.mv, e.mn - 1) } e.st = 'dizzy'; e.t = m.diz * (e.af === 'wild' ? 0.75 : 1) * (e.champ ? 0.85 : 1); e.z = 0; e.cd = 0.5 + R() * 0.9; e.n++; if (G.S.stats.foes < 3 && !G.S.seen.dizzy) { G.S.seen.dizzy = 1; W.on.toast(tr('Er sieht Sternchen! Lauf hin, deine Eidechse beisst von selbst.'), 'good') } }
 function victims(e, f) { for (const T of [w.hero, ...P.list]) { if (T.down || e.got?.includes(T)) continue; if (f(T)) { (e.got ||= []).push(T); strike(e, T) } } }
 function step(e, dt) {
   const h = w.hero, F = e.F, m = MV[e.mv]
@@ -122,7 +123,7 @@ function step(e, dt) {
   if (e.st === 'roam') {
     if (e.hp < e.max && !e.ring) e.hp = Math.min(e.max, e.hp + e.max * dt * 0.12)
     if (!F.still) { if (e.t <= 0) { e.t = 1.5 + R() * 3; e.ga = off > (e.champ ? 60 : 150) ? Math.atan2(e.hy - e.y, e.hx - e.x) : R() * TAU; e.gv = R() < 0.35 ? 0 : 34 } if (e.gv) go(e, e.ga ?? 0, e.gv, dt, 3) }
-    if (T && (e.ring || d < F.see * (e.elite ? 1.25 : 1) * (e.resc ? 1.2 : 1)) && (w.inv <= 0 || e.ring) && (e.ring || e.champ || e.resc || engaged().length < 2)) { e.st = 'notice'; e.t = e.ring ? 0.2 : 0.55; sfx('warn'); e.bar = 5; if (e.champ && !e.met) { e.met = 1; W.on.toast(`${e.name}, Stufe ${e.L}!`, 'bad') } }
+    if (T && (e.ring || d < F.see * (e.elite ? 1.25 : 1) * (e.resc ? 1.2 : 1)) && (w.inv <= 0 || e.ring) && (e.ring || e.champ || e.resc || engaged().length < 2)) { e.st = 'notice'; e.t = e.ring ? 0.2 : 0.55; sfx('warn'); e.bar = 5; if (e.champ && !e.met) { e.met = 1; W.on.toast(`${tr('{0}, Stufe {1}!', e.name, e.L)}`, 'bad') } }
   } else if (e.st === 'notice') { face(e, da, dt, 8); if (e.t <= 0) { e.st = 'fight'; e.cd = 0.3 + R() * 0.5 } }
   else if (e.st === 'back') { go(e, Math.atan2(e.hy - e.y, e.hx - e.x), F.sp * 1.4, dt); e.hp = Math.min(e.max, e.hp + e.max * dt * 0.3); if (off < 30 || F.still) { e.st = 'roam'; e.t = 1 } }
   else if (e.st === 'fight') {
@@ -148,7 +149,7 @@ function step(e, dt) {
     else if (m.cone) { if (m.fire) for (let i = 0; i < 3; i++) { const a = e.la + (R() - 0.5) * m.ang * 1.8, v = 330 + R() * 160; w.parts.push({ x: e.x + Math.cos(e.la) * e.r, y: e.y + Math.sin(e.la) * e.r, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, l: 0.42, col: ['#ffe27a', '#ff8a2a', '#ff5a38'][i], r: 5 + R() * 6 }) } victims(e, o => inShape(e, m, o)); if (m.pull && e.got) for (const o of e.got) { const q = dist(o, e); if (q > e.r + 30) o.teleport(o.x + (e.x - o.x) / q * 420 * dt, o.y + (e.y - o.y) / q * 420 * dt) } }
     else if (m.ring) victims(e, o => inShape(e, m, o))
     if (e.t <= 0) { if (m.circ) { e.z = 0; e.x = e.tx; e.y = e.ty; sfx('slam'); w.shake = Math.max(w.shake, 5); W.dust(e.x, e.y, 10); victims(e, o => inShape(e, m, o)) } near(e); if (m.pull && e.got?.length) { e.t = 0; } after(e) }
-  } else if (e.st === 'dizzy' && e.t <= 0) { e.st = 'fight'; e.mv = null; if (e.elite && e.hp < e.max * 0.4 && !e.mad) { e.mad = 1; e.q *= 1.12; W.float(e.x, e.y - 40, 'Wütend!', '#ff7a5a', 1) } }
+  } else if (e.st === 'dizzy' && e.t <= 0) { e.st = 'fight'; e.mv = null; if (e.elite && e.hp < e.max * 0.4 && !e.mad) { e.mad = 1; e.q *= 1.12; W.float(e.x, e.y - 40, tr('Wütend!'), '#ff7a5a', 1) } }
   // Grenzen
   const c = e.c; if (c.ring) { const kx = c.w * 0.42, ky = c.h * 0.42, mx = c.ox + c.w / 2, my = c.oy + c.h / 2, q = Math.hypot((e.x - mx) / kx, (e.y - my) / ky); if (q > 1) { e.x = mx + (e.x - mx) / q; e.y = my + (e.y - my) / q } } else { e.x = clamp(e.x, c.ox + 55, c.ox + c.w - 55); e.y = clamp(e.y, c.oy + 55, c.oy + c.h - 55); if (e.st !== 'act') { const q = dist(e, c.nest); if (q < 190 && !e.resc) { e.x = c.nest.x + (e.x - c.nest.x) / q * 191; e.y = c.nest.y + (e.y - c.nest.y) / q * 191 } } }
   if (e.st !== 'act' && !e.z) for (const f of w.foes) if (f !== e && !f.dead) { const q = dist(e, f), min = (e.r + f.r) * 0.9; if (q < min && q > 0.1) { e.x += (e.x - f.x) / q * (min - q) * 0.5; e.y += (e.y - f.y) / q * (min - q) * 0.5 } }
@@ -156,7 +157,7 @@ function step(e, dt) {
   if (e.liz) { const l = e.liz, vx = (e.x - ox) / dt, vy = (e.y - oy) / dt; l.x = ox; l.y = oy; l.a += norm(e.a - l.a) * Math.min(1, dt * 14); l.update(dt, vx, vy); l.x = e.x; l.y = e.y; if (e.st === 'act') l.bite = Math.max(l.bite, 0.6); if (e.st === 'wind' && e.mv === 'tail') l.ph += dt * 30 }
   if (e.trail) { const g = (e.k0 === 'schlange' ? 8 : e.k0 === 'skolo' ? 8.4 : 6.4) * e.k, q = e.trail; const wob = e.moving ? Math.sin(w.t * 9) * 2.4 : 0; q[0].x = e.x - Math.sin(e.a) * wob; q[0].y = e.y + Math.cos(e.a) * wob; for (let i = 1; i < q.length; i++) { const a = q[i - 1], b = q[i], D = Math.hypot(b.x - a.x, b.y - a.y) || 1; if (D > g) { b.x = a.x + (b.x - a.x) / D * g; b.y = a.y + (b.y - a.y) / D * g } } }
 }
-function rain(e) { for (let i = 0; i < 5; i++) w.rain.push({ x: w.hero.x + (i ? (R() - 0.5) * 260 : 0), y: w.hero.y + (i ? (R() - 0.5) * 260 : 0), r: 40, t: 0, warn: 1 + i * 0.16, e }); W.float(e.x, e.y - e.r - 40, 'Achtung!', '#ff7a5a', 1) }
+function rain(e) { for (let i = 0; i < 5; i++) w.rain.push({ x: w.hero.x + (i ? (R() - 0.5) * 260 : 0), y: w.hero.y + (i ? (R() - 0.5) * 260 : 0), r: 40, t: 0, warn: 1 + i * 0.16, e }); W.float(e.x, e.y - e.r - 40, tr('Achtung!'), '#ff7a5a', 1) }
 
 let ptT = 0
 export function update(dt) {
@@ -165,7 +166,7 @@ export function update(dt) {
   for (const e of [...w.foes]) { if (e.dead) { e.t -= dt; e.alpha = e.t / 0.6; continue } step(e, dt); if (e.dead) continue
     if (w.biteT <= 0 && !w.fight && e.z < 20 && dist(e, h) < e.r + 25 && e.alpha > 0.5) { h.bite = 1; h.lunge = 1; w.biteT = 0.36; hit(e, W.heroBite(), h) } }
   w.foes = w.foes.filter(e => !(e.dead && e.t <= 0))
-  for (const s of w.shots) { s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; for (const T of [h, ...P.list]) if (!s.done && !T.down && dist(T, s) < 15) { if (T !== h || w.inv <= 0) { s.done = 1; if (s.web && T === h) { w.web = 1.8; W.float(h.x, h.y - 28, 'Klebrig!', '#fff') } strike(s.e, T, s.web ? 0.4 : 0.45) } } }
+  for (const s of w.shots) { s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; for (const T of [h, ...P.list]) if (!s.done && !T.down && dist(T, s) < 15) { if (T !== h || w.inv <= 0) { s.done = 1; if (s.web && T === h) { w.web = 1.8; W.float(h.x, h.y - 28, tr('Klebrig!'), '#fff') } strike(s.e, T, s.web ? 0.4 : 0.45) } } }
   w.shots = w.shots.filter(s => !s.done && s.t < 2.1)
   for (const z of w.rain) { z.t += dt; if (z.t >= z.warn && !z.hit) { z.hit = 1; sfx('slam'); w.shake = Math.max(w.shake, 4); W.dust(z.x, z.y, 8); for (const T of [h, ...P.list]) if (!T.down && dist(T, z) < z.r + 3) strike(z.e, T, 0.8) } } w.rain = w.rain.filter(z => z.t < z.warn + 0.25)
   if (w.poison > 0) { w.poison -= dt; if ((ptT -= dt) <= 0) { ptT = 0.75; W.sap(G.lifeAt(G.S.lvl) * 0.016) } }
@@ -181,9 +182,9 @@ function ring(dt) {
   const q = w.ring, c = W.here(); if (!c.ring) { w.ring = null; return } q.t -= dt
   if (q.st === 'wait' && q.t <= 0) {
     q.st = 'on'; const L = G.ringLv(q.n), i = Math.min(12, Math.floor(G.lvIdx(L))), pool = foesOf(i).filter(k => k !== 'klappe'), big = q.n % 5 === 0, n = big ? 1 + (q.n > 9 ? 1 : 0) : Math.min(4, 1 + Math.floor((q.n + 1) / 3))
-    for (let k = 0; k < n; k++) { const a = -1.57 + (k - (n - 1) / 2) * 0.55, kd = pool[(q.n + k) % pool.length], e = make(kd, Math.max(1, L - (n > 2 ? 1 : 0)), c, { x: c.ox + 280 + Math.cos(a) * 190, y: c.oy + 350 + Math.sin(a) * 230 }, { ring: 1, elite: big && !k ? 1 : 0, champ: q.n % 10 === 0 && !k, name: q.n % 10 === 0 && !k ? 'Ringmeister' : undefined }); e.a = 1.57; W.dust(e.x, e.y, 12) }
+    for (let k = 0; k < n; k++) { const a = -1.57 + (k - (n - 1) / 2) * 0.55, kd = pool[(q.n + k) % pool.length], e = make(kd, Math.max(1, L - (n > 2 ? 1 : 0)), c, { x: c.ox + 280 + Math.cos(a) * 190, y: c.oy + 350 + Math.sin(a) * 230 }, { ring: 1, elite: big && !k ? 1 : 0, champ: q.n % 10 === 0 && !k, name: q.n % 10 === 0 && !k ? tr('Ringmeister') : undefined }); e.a = 1.57; W.dust(e.x, e.y, 12) }
     sfx('call')
-  } else if (q.st === 'on' && !w.foes.some(f => !f.dead)) { const r = G.ringReward(q.n); q.got += r.glitter; q.sc += r.scales; q.st = 'wait'; q.t = 3; W.on.toast(`Runde ${q.n} geschafft! +${G.fmt(r.glitter)} Glitzer${r.scales ? `, +${r.scales} Schuppen` : ''}`, 'gold'); sfx('level'); q.n++; W.heal(0.3); P.healAll(0.4) }
+  } else if (q.st === 'on' && !w.foes.some(f => !f.dead)) { const r = G.ringReward(q.n); q.got += r.glitter; q.sc += r.scales; q.st = 'wait'; q.t = 3; W.on.toast(`${tr('Runde {0} geschafft! +{1} Glitzer{2}', q.n, G.fmt(r.glitter), r.scales ? `${tr(', +{0} Schuppen', r.scales)}` : '')}`, 'gold'); sfx('level'); q.n++; W.heal(0.3); P.healAll(0.4) }
 }
 export function leaveRing(ko) { const q = w.ring; w.ring = null; w.foes = []; w.shots = []; w.rain = []; const n = W.chunk(0).nest; W.load(0, { x: n.x - 165, y: n.y - 20 }); w.hp = Math.max(w.hp, G.D.hp * 0.6); w.tails = Math.max(w.tails, 1); if (q && q.n > q.from || ko) W.on.ringEnd(q, ko) }
 

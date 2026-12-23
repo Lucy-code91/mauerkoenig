@@ -1,5 +1,7 @@
 // Alle Spielinhalte: Gebiete, Beute, Fähigkeiten, Ausrüstung, Bauten, Funde.
 
+import { tr, en, localise } from './i18n.js'
+
 export const RARITY = [
   { name: 'Gewöhnlich', mul: 1, color: '#7d8a5c' },
   { name: 'Gemustert', mul: 2, color: '#3f8a5a' },
@@ -101,10 +103,10 @@ export function area(i) {
     name: pick(WILD_A) + ' ' + pick(WILD_B), wild: true,
     ground: pick(['wall', 'soil', 'compost', 'pond', 'tiles', 'roof', 'ruin']), col: pal.slice(0, 3), line: pal[3], feat, prey: kinds,
     enemy: pick(['amsel', 'kater', 'ratte', 'reiher', 'klappe', 'falke', 'schlange']),
-    boss: { ...b, name: b.name.replace(/^(Der|Die|Das) /, '') + ' ' + pick(WILD_T) },
-    intro: 'Ein Garten, den noch keine Eidechse betreten hat. Wer weiss, was hier wohnt.',
-    tip: feat.includes('hot') ? 'Heiss hier! Pfützen kühlen dich ab.' : 'Jeder wilde Garten hat seine eigene Mischung aus Gelände, Beute und Gegnern.',
-    win: 'Auch dieser Garten gehört jetzt deinem Volk. Hinter der Hecke geht es weiter.',
+    boss: { ...b, name: b.name.replace(/^(Der|Die|Das|The) /, '') + ' ' + pick(WILD_T) },
+    intro: tr('Ein Garten, den noch keine Eidechse betreten hat. Wer weiss, was hier wohnt.'),
+    tip: feat.includes('hot') ? tr('Heiss hier! Pfützen kühlen dich ab.') : tr('Jeder wilde Garten hat seine eigene Mischung aus Gelände, Beute und Gegnern.'),
+    win: tr('Auch dieser Garten gehört jetzt deinem Volk. Hinter der Hecke geht es weiter.'),
   })
 }
 
@@ -134,9 +136,13 @@ export const TRAITS = {
   sonnig: { name: 'sonnig', what: 'wird doppelt so schnell erfahren' },
 }
 
-export const NAMES = ('Vreni,Köbi,Züsi,Ueli,Rösli,Fritzli,Kiesel,Moosi,Flitzi,Chnöpfli,Trudi,Hansli,Pippa,Zora,Funki,Nudle,Ruedi,Bärbeli,Schnägg,Lumpi,Gritli,' +
+const NAMES_DE = ('Vreni,Köbi,Züsi,Ueli,Rösli,Fritzli,Kiesel,Moosi,Flitzi,Chnöpfli,Trudi,Hansli,Pippa,Zora,Funki,Nudle,Ruedi,Bärbeli,Schnägg,Lumpi,Gritli,' +
   'Zimt,Pfäffer,Salbei,Rosmarie,Thymi,Bohne,Erbsli,Linda,Schuppi,Zack,Blitz,Mira,Fanny,Oskar,Emil,Lotti,Käthi,Sepp,Resli,Globi,Mimi,Tupf,Stripli,Sunny,Schatteli,' +
   'Heidi,Peterli,Dachs,Muckli,Nele,Finn,Jola,Wanda,Kuno,Balz,Gilberte,Ziggy,Pfüdi,Guezli,Marroni,Raclette,Rivella,Ovo,Cervelat,Aromat').split(',')
+const NAMES_EN = ('Mabel,Alfie,Nigel,Doris,Archie,Pebble,Mossy,Winnie,Barnaby,Gladys,Bramble,Clover,Pip,Tansy,Reggie,Maud,Biscuit,Crumpet,Teasel,Nettle,Dilys,Hamish,Fergus,Morag,Rhys,Bronwen,' +
+  'Ginger,Pepper,Sage,Rosemary,Thyme,Radish,Marmite,Pickle,Chutney,Piccalilli,Scone,Trifle,Crumble,Toffee,Humbug,Treacle,Flapjack,Parsnip,Turnip,Bertie,Ethel,Stanley,Olive,Percy,Edith,Wilf,' +
+  'Peggy,Basil,Monty,Hattie,Ned,Dotty,Freckle,Speckle,Stripe,Dash,Zip,Flicker,Sunny,Shady,Conker,Acorn,Fern,Heather,Ivy,Bracken').split(',')
+export const NAMES = en ? NAMES_EN : NAMES_DE
 
 // inf = beliebig oft steigerbar
 export const SKILLS = {
@@ -279,7 +285,7 @@ export function foesOf(i) { if (i < 7) return POOL[i]; const r = rng(i * 41 + 3)
 const CHAMPS = [['Zackenkralle', 'rivale'], ['Die Grüne Gräfin', 'natter'], ['Panzer-Paul', 'hirsch'], ['Tante Unke', 'kroete'], ['Gift-Gertrud', 'skorpion'], ['Sturmstachel', 'hornisse'], ['Königin der Schlangen', 'schlange']]
 const TITLE = ['Der Schreckliche', 'Meister', 'Baron', 'Der Unbezwingbare', 'Schattenfürst', 'Donner']
 export function champ(i) { if (i < 7) return { name: CHAMPS[i][0], k: CHAMPS[i][1] }; const r = rng(i * 59 + 7), P = foesOf(i).filter(k => k !== 'klappe'), k = P[Math.floor(r() * P.length)]; return { name: TITLE[Math.floor(r() * 6)] + ' ' + ['Rasso', 'Grimm', 'Zorro', 'Balthasar', 'Ragnar', 'Fauch', 'Knurr'][Math.floor(r() * 7)], k } }
-export const AFFIX = { flink: 'flink', zaeh: 'zäh', giftig: 'giftig', wild: 'wütend' }
+export const AFFIX = { flink: tr('flink'), zaeh: tr('zäh'), giftig: tr('giftig'), wild: tr('wütend') }
 
 // ---------- Begleiter: vier Arten, aus dem Charakter abgeleitet ----------
 export const ROLES = {
@@ -326,6 +332,9 @@ export const RESIDENTS = [
 export function resident(i) {
   if (i < 7) return RESIDENTS[i]
   const r = rng(i * 53 + 1), R = RESIDENTS[Math.floor(r() * 6)], A = area(i), k = A.prey[Math.floor(r() * A.prey.length)], t = Math.floor(r() * 4)
-  const q = [{ type: 'fetch', n: 5, icon: '🍀', item: 'Glücksklee', ask: 'Du auch hier? Ich habe auf der Reise fünf Kleeblätter verloren. Hilfst du suchen?' }, { type: 'catch', n: 18, prey: k, ask: `Hier wimmelt es von ${PREY[k].name}. Schaffst du achtzehn davon?` }, { type: 'cave', n: 1, ask: 'Unter einem Stein in diesem Garten habe ich etwas glitzern sehen. Traust du dich in die Höhle?' }, { type: 'view', n: 1, ask: 'Ich habe mich verlaufen. Steig auf den Aussichtspunkt und zeig mir den Weg!' }][t]
-  return { ...R, idle: 'Schön hier. Ich bleibe noch ein wenig.', q: [{ ...q, done: 'Du bist ein Schatz. Hier, das habe ich unterwegs gefunden.' }] }
+  const q = [{ type: 'fetch', n: 5, icon: '🍀', item: tr('Glücksklee'), ask: tr('Du auch hier? Ich habe auf der Reise fünf Kleeblätter verloren. Hilfst du suchen?') }, { type: 'catch', n: 18, prey: k, ask: tr('Hier wimmelt es von {0}. Schaffst du achtzehn davon?', PREY[k].name) }, { type: 'cave', n: 1, ask: tr('Unter einem Stein in diesem Garten habe ich etwas glitzern sehen. Traust du dich in die Höhle?') }, { type: 'view', n: 1, ask: tr('Ich habe mich verlaufen. Steig auf den Aussichtspunkt und zeig mir den Weg!') }][t]
+  return { ...R, idle: tr('Schön hier. Ich bleibe noch ein wenig.'), q: [{ ...q, done: tr('Du bist ein Schatz. Hier, das habe ich unterwegs gefunden.') }] }
 }
+// Englisch: alle Texte der Tabellen einmal übersetzen (en.js)
+export const TABLES = { RARITY, PREY, AREAS, WILD_A, WILD_B, WILD_T, ENEMY, JOBS, TRAITS, SKILLS, SLOTS, GEAR, BUILD, HEIR, TRIPS, FINDS, ACHIEV, GOALS, FOES, CHAMPS, TITLE, ROLES, RESIDENTS }
+if (en) localise(TABLES)

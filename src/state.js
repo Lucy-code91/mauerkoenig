@@ -1,4 +1,5 @@
 // Spielstand, Formeln und Wirtschaft. Ohne DOM, damit die Simulation alles direkt nutzt.
+import { tr, dec } from './i18n.js'
 import { RARITY, SKILLS, GEAR, SLOTS, BUILD, HEIR, TRIPS, FINDS, ACHIEV, TRAITS, NAMES, JOBS, PREY, GOALS, FOES, champ, area, resident } from './data.js'
 
 export let S
@@ -9,7 +10,7 @@ export function fresh() {
   return {
     v: 1, food: 0, glitter: 0, scales: 0, xp: 0, lvl: 1, sp: 0, skills: {}, owned: [], worn: {}, slot: { kopf: 0, ruecken: 0, krallen: 0 },
     liz: [], nid: 1, eggs: [], bought: 0, train: { jaeger: 0, sammler: 0, spaeher: 0, bauer: 0 }, build: {}, heir: {},
-    area: 0, max: 0, finds: {}, quests: [], questN: 0, goal: 0, trips: [], ach: {}, seen: {}, name: 'Kiesel',
+    area: 0, max: 0, finds: {}, quests: [], questN: 0, goal: 0, trips: [], ach: {}, seen: {}, name: tr('Kiesel'),
     stats: { prey: 0, spots: 0, hatched: 0, bosses: 0, tails: 0, trips: 0, sun: 0, combo: 0, eggs: 0, skills: 0, trained: 0, gear: 0, built: 0, tripsSent: 0, bred: 0, time: 0, rescued: 0, foes: 0, elites: 0, champs: 0, ring: 0, saved: 0 },
     nests: { 0: 1 }, fog: {}, sec: {}, expl: {}, npc: {}, track: null, cave: {},
     v2: 1, party: [], tro: {}, champT: {}, kills: {},
@@ -197,7 +198,7 @@ export function newQuest() {
 }
 const preyHome = k => { if (area(S.area).prey.includes(k)) return S.area; for (let i = S.max; i > 0; i--) if (area(i).prey.includes(k)) return i; return 0 }
 export function questText(q) {
-  return { kind: () => `Fang ${q.n} × ${PREY[q.kind].name} (${area(preyHome(q.kind)).name})`, any: () => `Fang ${q.n} Tiere`, spots: () => `Plündere ${q.n} Fundstellen`, sun: () => `Tank ${q.n}-mal volle Kraft`, combo: () => `Schaff eine Fangserie von ${q.n}` }[q.type]()
+  return { kind: () => `${tr('Fang {0} × {1} ({2})', q.n, PREY[q.kind].name, area(preyHome(q.kind)).name)}`, any: () => `${tr('Fang {0} Tiere', q.n)}`, spots: () => `${tr('Plündere {0} Fundstellen', q.n)}`, sun: () => `${tr('Tank {0}-mal volle Kraft', q.n)}`, combo: () => `${tr('Schaff eine Fangserie von {0}', q.n)}` }[q.type]()
 }
 export function questEvent(type, arg) {
   for (const q of S.quests) {
@@ -310,14 +311,14 @@ export function offline(sec) {
   return { food: S.food - f, glitter: S.glitter - g, born, sec, work }
 }
 
-const UNITS = ['', 'k', 'Mio', 'Mrd', 'Bio', 'Brd', 'Tri', 'Trd']
+const UNITS = ['', 'k', tr('Mio'), tr('Mrd'), tr('Bio'), tr('Brd'), tr('Tri'), tr('Trd')]
 export function fmt(n) {
-  if (n < 10) return (Math.floor(n * 10) / 10).toString().replace('.', ',')
+  if (n < 10) return dec(Math.floor(n * 10) / 10)
   if (n < 1000) return Math.floor(n).toString()
   let e = Math.floor(Math.log10(n) / 3); let v = n / Math.pow(1000, e)
   if (v >= 999.5) { v /= 1000; e++ }
   const u = UNITS[e] || String.fromCharCode(97 + Math.floor((e - 8) / 26) % 26) + String.fromCharCode(97 + (e - 8) % 26)
-  return (v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : v.toFixed(0)).replace('.', ',') + ' ' + u
+  return dec(v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : v.toFixed(0)) + ' ' + u
 }
 export function dur(s) { s = Math.ceil(s); if (s < 60) return s + ' s'; if (s < 3600) return Math.floor(s / 60) + ' min' + (s < 600 && s % 60 ? ' ' + s % 60 + ' s' : ''); return Math.floor(s / 3600) + ' h ' + Math.floor(s % 3600 / 60) + ' min' }
 export { JOBS }

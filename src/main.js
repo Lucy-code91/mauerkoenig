@@ -1,3 +1,4 @@
+import { tr, en, lang } from './i18n.js'
 import '@fontsource/grandstander/latin-600.css'
 import '@fontsource/grandstander/latin-700.css'
 import '@fontsource/grandstander/latin-800.css'
@@ -10,6 +11,11 @@ import * as U from './ui.js'
 import * as A from './audio.js'
 import * as Slots from './slots.js'
 
+// index.html steht auf Deutsch, für Englisch wird es hier umgestellt
+if (en) {
+  document.documentElement.lang = lang; document.title = tr('Mauerkönig'); document.getElementById('me').ariaLabel = tr('Deine Eidechse'); document.getElementById('close').ariaLabel = tr('Schliessen'); document.getElementById('flee').textContent = tr('Aufgeben')
+  document.querySelector('link[rel=manifest]').href = import.meta.env.BASE_URL + 'manifest-en.webmanifest'; document.querySelector('meta[name=apple-mobile-web-app-title]').content = tr('Mauerkönig')
+}
 const cv = document.getElementById('game'), c = cv.getContext('2d')
 let vw, vh, dpr, fine = 2, slow = 0, seen = 0
 function size() { dpr = Math.min(fine, devicePixelRatio || 1); vw = innerWidth; vh = innerHeight; cv.width = vw * dpr; cv.height = vh * dpr }
@@ -47,7 +53,7 @@ let last = performance.now(), saveT = 0
 function frame(now) {
   requestAnimationFrame(frame)
   const real = Math.min(1, (now - last) / 1000); last = now; const dt = Math.min(0.045, real)
-  const born = G.tick(real); if (born.length) { if (W.w.fight) { W.syncPals(); born.forEach(l => U.toast(l.name + ' ist geschlüpft!', 'good')) } else U.born(born) }
+  const born = G.tick(real); if (born.length) { if (W.w.fight) { W.syncPals(); born.forEach(l => U.toast(l.name + ' ' + tr('ist geschlüpft!'), 'good')) } else U.born(born) }
   // Ruckelt es über längere Zeit, etwas gröber zeichnen (2 → 1.6 → 1.3)
   if (real < 0.2 && !U.paused()) { seen += real; slow += real > 0.024 ? 1 : -0.5; slow = Math.max(0, slow); if (seen > 6 && slow > 90 && fine > 1.3) { fine = fine > 1.6 ? 1.6 : 1.3; slow = 0; seen = 0; size() } }
   if (!U.paused()) W.update(dt); else W.w.joy = null
